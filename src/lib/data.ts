@@ -133,12 +133,14 @@ export const MERCHANTS: Merchant[] = [
       { code: "P#C7", actual: "+10 points", nextReAlert: null },
       { code: "P#C11", actual: "+38% volume", nextReAlert: null },
     ],
+    // Separate windows, so the score rises and falls between them. 24H keeps today's 748 high and 742 average; the
+    // prior 30 days keep their 694 average (the "+54 vs. prior 30-day average" line).
     scoreStats: stats([
       [735, 742, 748],
-      [596, 705, 731],
-      [571, 694, 731],
-      [548, 671, 731],
-      [512, 652, 738],
+      [655, 726, 790],
+      [571, 694, 768],
+      [618, 709, 812],
+      [552, 648, 731],
     ]),
     initialStatus: "unworked",
   },
