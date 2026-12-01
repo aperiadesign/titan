@@ -1,17 +1,18 @@
 "use client"
 
 import * as React from "react"
-import { toast } from "sonner"
+import { toast } from "aperia-ds5"
 import { ChevronDown } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { ButtonGroup, ButtonGroupSeparator } from "@/components/ui/button-group"
-import { Checkbox } from "@/components/ui/checkbox"
-import { Label } from "@/components/ui/label"
-import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group"
+import { Button } from "aperia-ds5"
+import { ButtonGroup, ButtonGroupSeparator } from "aperia-ds5"
+import { Checkbox } from "aperia-ds5"
+import { Label } from "aperia-ds5"
+import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from "aperia-ds5"
+import { RadioGroup, RadioGroupItem } from "aperia-ds5"
+import { Textarea } from "aperia-ds5"
 import { cn } from "@/lib/utils"
-import { DISPOSITIONS, type Merchant } from "@/lib/data"
+import { ALERTS, DISPOSITIONS } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { STATUS_BG, STATUS_LABEL, StatusIcon } from "./badges"
 
@@ -19,16 +20,15 @@ const POPOVER_WIDTH = 360
 
 /** Status split-button (opens the Mark Work and Disposition popover) + status note. */
 export function DispositionControl({
-  merchant,
   alertId,
   note,
 }: {
-  merchant: Merchant
   alertId: string
   /** Optional line under the control, e.g. "Locked by Marcus Lee". */
   note?: string
 }) {
-  const { statuses, submitDisposition } = useTitan()
+  const { statuses, submitDisposition, addNote } = useTitan()
+  const alert = ALERTS.find((a) => a.id === alertId)
   const { status } = statuses[alertId]
   const [open, setOpen] = React.useState(false)
   // Align the popover's left edge with the button; when it would not fit on screen, align right edges instead.
@@ -37,17 +37,17 @@ export function DispositionControl({
   const onOpenChange = (next: boolean) => {
     const rect = anchorRef.current?.getBoundingClientRect()
     if (next && rect) setAlign(rect.left + POPOVER_WIDTH + 8 > document.documentElement.clientWidth ? "end" : "start")
+    // Opening starts the form from the queue's current status.
+    if (next) {
+      setWip(status === "wip")
+      setDisposition("")
+      setNoteText("")
+    }
     setOpen(next)
   }
   const [wip, setWip] = React.useState(status === "wip")
   const [disposition, setDisposition] = React.useState<string>("")
-
-  React.useEffect(() => {
-    if (open) {
-      setWip(status === "wip")
-      setDisposition("")
-    }
-  }, [open, status])
+  const [noteText, setNoteText] = React.useState("")
 
   const canSubmit = !!disposition || wip !== (status === "wip")
 
@@ -77,8 +77,13 @@ export function DispositionControl({
               onSubmit={(e) => {
                 e.preventDefault()
                 submitDisposition(alertId, { wip, disposition: disposition || undefined })
+                // An optional note goes to the merchant's Notes, with the change it was written with.
+                if (noteText.trim() && alert) {
+                  const change = disposition ? `Changed to Worked · ${disposition}` : wip ? "Marked as WIP" : "WIP removed"
+                  addNote(alert.mid, noteText.trim(), { change, queueId: alert.queueId })
+                }
                 toast.success(
-                  disposition ? "Disposition submitted." : wip ? "Marked as work in progress." : "Work in progress removed."
+                  disposition ? "Disposition submitted." : wip ? "Marked as WIP." : "WIP removed."
                 )
                 setOpen(false)
               }}
@@ -88,7 +93,7 @@ export function DispositionControl({
                 <div className="flex items-center gap-2">
                   <Checkbox id={`wip-${alertId}`} checked={wip} onCheckedChange={(v) => setWip(v === true)} />
                   <Label htmlFor={`wip-${alertId}`} className="font-normal">
-                    Work in Progress
+                    WIP
                   </Label>
                 </div>
               </div>
@@ -109,12 +114,19 @@ export function DispositionControl({
                 </RadioGroup>
               </div>
 
+              <div className="inset-shadow-edge-t h-px" role="separator" />
+
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={`note-${alertId}`}>Note (Optional)</Label>
+                <Textarea id={`note-${alertId}`} rows={3} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
+              </div>
+
               <div className="flex justify-end gap-2">
                 <Button type="button" variant="outline" size="sm" onClick={() => setOpen(false)}>
                   Cancel
                 </Button>
                 <Button type="submit" size="sm" disabled={!canSubmit}>
-                  Submit
+                  Save
                 </Button>
               </div>
             </form>

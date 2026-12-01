@@ -1,11 +1,11 @@
 "use client"
 
 import * as React from "react"
-import { format } from "date-fns"
-import { Calendar as CalendarIcon, Check, ChevronDown, Plus } from "lucide-react"
+import { format, parse } from "date-fns"
+import { Check, ChevronDown, Plus } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { Calendar } from "@/components/ui/calendar"
+import { Button } from "aperia-ds5"
+import { DatePicker, Label } from "aperia-ds5"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -13,37 +13,24 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
+} from "aperia-ds5"
 import type { ViewScope } from "@/lib/columns"
 import { useTitan } from "@/lib/store"
 import { ViewSheet } from "./view-sheet"
 
+/** The report date every Titan page reads; a control that sets the page's scope, on its own row under the page header. */
 export function ReportDatePicker() {
   const { reportDate, setReportDate } = useTitan()
-  const [open, setOpen] = React.useState(false)
   return (
     <div className="flex items-center gap-2">
-      <span className="text-sm font-medium">Report Date:</span>
-      <Popover open={open} onOpenChange={setOpen}>
-        <PopoverTrigger asChild>
-          <Button variant="outline" className="w-[130px] justify-between font-normal">
-            {format(reportDate, "MM/dd/yyyy")}
-            <CalendarIcon />
-          </Button>
-        </PopoverTrigger>
-        <PopoverContent className="w-auto p-0" align="start">
-          <Calendar
-            mode="single"
-            selected={reportDate}
-            defaultMonth={reportDate}
-            onSelect={(d) => {
-              if (d) setReportDate(d)
-              setOpen(false)
-            }}
-          />
-        </PopoverContent>
-      </Popover>
+      <Label htmlFor="report-date">Report Date</Label>
+      <DatePicker
+        id="report-date"
+        value={format(reportDate, "yyyy-MM-dd")}
+        onChange={(day) => {
+          if (day) setReportDate(parse(day, "yyyy-MM-dd", new Date()))
+        }}
+      />
     </div>
   )
 }
@@ -64,10 +51,10 @@ export function ViewToolbar({ scope }: { scope: ViewScope }) {
     <div className="flex flex-wrap items-center gap-4">
       <ReportDatePicker />
       <div className="flex items-center gap-2">
-        <span className="text-sm font-medium">View:</span>
+        <Label htmlFor={`view-${scope}`}>View</Label>
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="outline" className="w-[150px] justify-between font-normal">
+            <Button id={`view-${scope}`} variant="outline" className="w-[150px] justify-between font-normal">
               <span className="truncate">{active?.name ?? "Select view"}</span>
               <ChevronDown className="opacity-70" />
             </Button>

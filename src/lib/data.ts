@@ -1,3 +1,5 @@
+import { VW_PARAMETER_LIST } from "./vw-parameters"
+
 // Mock data for the Titan Foresight prototype (Report Date 10/28/2026).
 
 export type WorkStatus = "unworked" | "wip" | "worked"
@@ -25,6 +27,8 @@ export interface Queue {
   name: string
   configuration: string
   effective: string
+  /** The network whose data powers the queue; a Mastercard queue shows the Mastercard mark before its name. */
+  poweredBy?: "Mastercard"
 }
 
 export const QUEUES: Queue[] = [
@@ -32,19 +36,22 @@ export const QUEUES: Queue[] = [
     id: "mc-default-monitoring",
     name: "DQ-Mastercard Default Monitoring",
     configuration: "DQ-MC-DEFAULT-001 v1.0",
-    effective: "10/26/2026 12:00:00 AM",
+    effective: "10/26/2026 12:00 AM",
+    poweredBy: "Mastercard",
   },
   {
     id: "mc-critical-band-watch",
     name: "DQ-MC Critical Band Watch",
     configuration: "DQ-MC-CRITICAL-002 v1.2",
-    effective: "10/01/2026 12:00:00 AM",
+    effective: "10/01/2026 12:00 AM",
+    poweredBy: "Mastercard",
   },
   {
     id: "new-and-ramping",
     name: "DQ-New and Ramping Merchants",
     configuration: "DQ-MC-RAMP-003 v2.0",
-    effective: "09/15/2026 12:00:00 AM",
+    effective: "09/15/2026 12:00 AM",
+    poweredBy: "Mastercard",
   },
 ]
 
@@ -314,24 +321,24 @@ export interface Alert {
  * alerts so far that day, so an earlier alert keeps the status it had before the later alert came in.
  */
 export const EARLIER_TODAY: { mid: string; queueId: string; time: string; code: ParamCode; kind: "Alert" | "Re-Alert"; status: WorkStatus }[] = [
-  { mid: "492001837716", queueId: "mc-default-monitoring", time: "12:06:00 PM", code: "P#C5", kind: "Alert", status: "worked" },
+  { mid: "492001837716", queueId: "mc-default-monitoring", time: "12:06 PM", code: "P#C5", kind: "Alert", status: "worked" },
 ]
 
 export const ALERTS: Alert[] = [
   // DQ-Mastercard Default Monitoring
-  { id: "a1", queueId: "mc-default-monitoring", mid: "492001837716", violated: ["P#C2", "P#C5", "P#C1"], queueReason: "P#C2 · P#C5 · P#C1 · Avg Score +48 vs. 30 days", kind: "Alert", paramKinds: { "P#C5": "Re-Alert" }, time: "06:12:00 PM" },
-  { id: "a2", queueId: "mc-default-monitoring", mid: "492001902245", violated: ["P#C1"], queueReason: "P#C1 · Band moved to Critical (815) from High (772)", kind: "Alert", time: "12:06:00 PM" },
-  { id: "a3", queueId: "mc-default-monitoring", mid: "492001655390", violated: ["P#C7"], queueReason: "P#C7 · New high 821, +27 above prior high", kind: "Alert", time: "06:07:00 AM" },
-  { id: "a4", queueId: "mc-default-monitoring", mid: "492002114068", violated: ["P#C11"], queueReason: "P#C11 · Volume +200% with Avg Score +31", kind: "Re-Alert", time: "12:06:00 PM" },
-  { id: "a5", queueId: "mc-default-monitoring", mid: "492002120931", violated: ["P#C1"], queueReason: "P#C1 · First MC Band on record is High (642)", kind: "Alert", time: "06:12:00 PM" },
+  { id: "a1", queueId: "mc-default-monitoring", mid: "492001837716", violated: ["P#C2", "P#C5", "P#C1"], queueReason: "P#C2 · P#C5 · P#C1 · Avg Score +48 vs. 30 days", kind: "Alert", paramKinds: { "P#C5": "Re-Alert" }, time: "06:12 PM" },
+  { id: "a2", queueId: "mc-default-monitoring", mid: "492001902245", violated: ["P#C1"], queueReason: "P#C1 · Band moved to Critical (815) from High (772)", kind: "Alert", time: "12:06 PM" },
+  { id: "a3", queueId: "mc-default-monitoring", mid: "492001655390", violated: ["P#C7"], queueReason: "P#C7 · New high 821, +27 above prior high", kind: "Alert", time: "06:07 AM" },
+  { id: "a4", queueId: "mc-default-monitoring", mid: "492002114068", violated: ["P#C11"], queueReason: "P#C11 · Volume +200% with Avg Score +31", kind: "Re-Alert", time: "12:06 PM" },
+  { id: "a5", queueId: "mc-default-monitoring", mid: "492002120931", violated: ["P#C1"], queueReason: "P#C1 · First MC Band on record is High (642)", kind: "Alert", time: "06:12 PM" },
   // DQ-MC Critical Band Watch
-  { id: "b1", queueId: "mc-critical-band-watch", mid: "492001902245", violated: ["P#C1"], queueReason: "P#C1 · Band moved up into Critical (815)", kind: "Alert", time: "12:06:00 PM" },
-  { id: "b2", queueId: "mc-critical-band-watch", mid: "492001655390", violated: ["P#C7"], queueReason: "P#C7 · Critical band, new high 821", kind: "Alert", time: "06:07:00 AM" },
+  { id: "b1", queueId: "mc-critical-band-watch", mid: "492001902245", violated: ["P#C1"], queueReason: "P#C1 · Band moved up into Critical (815)", kind: "Alert", time: "12:06 PM" },
+  { id: "b2", queueId: "mc-critical-band-watch", mid: "492001655390", violated: ["P#C7"], queueReason: "P#C7 · Critical band, new high 821", kind: "Alert", time: "06:07 AM" },
   // DQ-New and Ramping Merchants
-  { id: "c1", queueId: "new-and-ramping", mid: "492001837716", violated: ["P#C1"], queueReason: "P#C1 · Band moved up into High or Critical", kind: "Alert", time: "06:12:00 PM" },
-  { id: "c2", queueId: "new-and-ramping", mid: "492001902245", violated: ["P#C1"], queueReason: "P#C1 · Band moved up into High or Critical", kind: "Alert", time: "12:06:00 PM" },
-  { id: "c3", queueId: "new-and-ramping", mid: "492002114068", violated: ["P#C11"], queueReason: "P#C11 · Volume +200% with MC Score +31", kind: "Alert", time: "12:06:00 PM" },
-  { id: "c4", queueId: "new-and-ramping", mid: "492002120931", violated: ["P#C1"], queueReason: "P#C1 · First MC Band on record is High (642)", kind: "Alert", time: "06:12:00 PM" },
+  { id: "c1", queueId: "new-and-ramping", mid: "492001837716", violated: ["P#C1"], queueReason: "P#C1 · Band moved up into High or Critical", kind: "Alert", time: "06:12 PM" },
+  { id: "c2", queueId: "new-and-ramping", mid: "492001902245", violated: ["P#C1"], queueReason: "P#C1 · Band moved up into High or Critical", kind: "Alert", time: "12:06 PM" },
+  { id: "c3", queueId: "new-and-ramping", mid: "492002114068", violated: ["P#C11"], queueReason: "P#C11 · Volume +200% with MC Score +31", kind: "Alert", time: "12:06 PM" },
+  { id: "c4", queueId: "new-and-ramping", mid: "492002120931", violated: ["P#C1"], queueReason: "P#C1 · First MC Band on record is High (642)", kind: "Alert", time: "06:12 PM" },
 ]
 
 export const getMerchant = (mid: string) => MERCHANTS.find((m) => m.mid === mid)
@@ -372,12 +379,12 @@ export function cyclesFor(alert: Alert, merchant: Merchant): Cycle[] {
   const reAlerted = alert.violated.filter((p) => paramKind(alert, p) === "Re-Alert")
   if (isEvening) {
     return [
-      { time: "06:12:00 PM", cycle: "Cycle 4 of 4", alert: true, violated: alert.violated, reAlerted, score: merchant.mcScore },
-      { time: "12:06:00 PM", cycle: "Cycle 3 of 4", alert: false, violated: [], reAlerted: [], score: merchant.mcScore - 3 },
+      { time: "06:12 PM", cycle: "Cycle 4 of 4", alert: true, violated: alert.violated, reAlerted, score: merchant.mcScore },
+      { time: "12:06 PM", cycle: "Cycle 3 of 4", alert: false, violated: [], reAlerted: [], score: merchant.mcScore - 3 },
     ]
   }
   return [
-    { time: "06:12:00 PM", cycle: "Cycle 4 of 4", alert: false, violated: [], reAlerted: [], score: merchant.mcScore },
+    { time: "06:12 PM", cycle: "Cycle 4 of 4", alert: false, violated: [], reAlerted: [], score: merchant.mcScore },
     { time: alert.time, cycle: alert.time.endsWith("AM") ? "Cycle 2 of 4" : "Cycle 3 of 4", alert: true, violated: alert.violated, reAlerted, score: merchant.mcScore - 4 },
   ]
 }
@@ -396,14 +403,48 @@ export function alertHistoryFor(alert: Alert, merchant: Merchant, currentStatus:
   ]
   const past: AlertHistoryRow[] = [
     // Alerts land on MC file cycles; a re-alert follows an earlier alert on the same parameter that day.
-    { dateTime: "09/14/2026 06:10:00 PM", kind: "Alert", params: [alert.violated[0]], status: "worked", daysAgo: 44 },
-    { dateTime: "08/02/2026 06:14:00 PM", kind: "Re-Alert", params: [alert.violated[Math.min(1, alert.violated.length - 1)]], status: "worked", daysAgo: 87 },
-    { dateTime: "08/02/2026 12:05:00 PM", kind: "Alert", params: [alert.violated[Math.min(1, alert.violated.length - 1)]], status: "worked", daysAgo: 87 },
-    { dateTime: "06/18/2026 06:08:00 AM", kind: "Alert", params: [alert.violated[0]], status: "worked", daysAgo: 132 },
-    { dateTime: "03/03/2026 12:07:00 PM", kind: "Alert", params: [alert.violated[0]], status: "worked", daysAgo: 239 },
+    { dateTime: "09/14/2026 06:10 PM", kind: "Alert", params: [alert.violated[0]], status: "worked", daysAgo: 44 },
+    { dateTime: "08/02/2026 06:14 PM", kind: "Re-Alert", params: [alert.violated[Math.min(1, alert.violated.length - 1)]], status: "worked", daysAgo: 87 },
+    { dateTime: "08/02/2026 12:05 PM", kind: "Alert", params: [alert.violated[Math.min(1, alert.violated.length - 1)]], status: "worked", daysAgo: 87 },
+    { dateTime: "06/18/2026 06:08 AM", kind: "Alert", params: [alert.violated[0]], status: "worked", daysAgo: 132 },
+    { dateTime: "03/03/2026 12:07 PM", kind: "Alert", params: [alert.violated[0]], status: "worked", daysAgo: 239 },
   ]
   return rows.concat(past.slice(0, Math.max(0, merchant.history90d - 1) + 3))
 }
+
+// ---------- VisionWeb alerts (demo data) ----------
+
+/** VisionWeb's parameters, P1 to P999 (no "#", unlike Mastercard's P#C signals), from VisionWeb's parameter list. */
+export const VW_PARAMETERS = VW_PARAMETER_LIST
+
+/** How VisionWeb configures a parameter: its first-alert indicator, and its threshold when it has one. */
+export const vwConfiguration = (code: string) => {
+  const p = VW_PARAMETERS[code]
+  if (!p) return "—"
+  return p.threshold ? `Indicator ${p.indicator} · Threshold ${p.threshold}` : `Indicator ${p.indicator}`
+}
+
+/** The VisionWeb parameters that alerted on each merchant on the Report Date, with the merchant's actual value
+ *  (demo data); a merchant left out has none. */
+const VW_ALERTS: Record<string, { code: string; actual: string }[]> = {
+  "492001837716": [{ code: "P4", actual: "68% · $3,120" }, { code: "P8", actual: "74% · $410" }],
+  "492001902245": [{ code: "P2", actual: "9 · $1,240" }],
+  "492002114068": [{ code: "P6", actual: "248% · $182" }, { code: "P199", actual: "1.42% · $6,310" }],
+}
+
+/** The codes of the VisionWeb parameters that alerted on the merchant. */
+export const vwAlertsFor = (mid: string): string[] => (VW_ALERTS[mid] ?? []).map((a) => a.code)
+
+export interface VwParam {
+  code: string
+  name: string
+  configured: string
+  actual: string
+}
+
+/** The VisionWeb parameters that alerted on the merchant, each with VisionWeb's configuration and the actual value. */
+export const vwParamsFor = (mid: string): VwParam[] =>
+  (VW_ALERTS[mid] ?? []).map((a) => ({ code: a.code, name: VW_PARAMETERS[a.code]?.name ?? a.code, configured: vwConfiguration(a.code), actual: a.actual }))
 
 // ---------- Merchant-level DQ details ----------
 
@@ -415,8 +456,8 @@ const QUEUE_PARAM_CONFIG: Partial<Record<string, Partial<Record<ParamCode, strin
 export const configuredFor = (queueId: string, code: ParamCode) =>
   QUEUE_PARAM_CONFIG[queueId]?.[code] ?? PARAMETERS[code].configured
 
-/** Minutes since midnight, for ordering "06:12:00 PM"-style times. */
-const minutesOf = (time: string) => {
+/** Minutes since midnight, for ordering "06:12 PM"-style times. */
+export const minutesOf = (time: string) => {
   const [hms, ampm] = time.split(" ")
   const [h, m] = hms.split(":").map(Number)
   return ((h % 12) + (ampm === "PM" ? 12 : 0)) * 60 + m
@@ -424,24 +465,23 @@ const minutesOf = (time: string) => {
 
 export interface ViolatedParam {
   code: ParamCode
-  /** Every detection queue that alerted on this parameter today, each with its own configuration. */
-  queues: { queueId: string; configured: string }[]
+  /** How this detection queue configures the parameter. */
+  configured: string
   actual: string
   nextReAlert: string | null
 }
 
-/** One row per parameter violated in any of the merchant's alerts, in parameter order. */
-export function violatedParamsFor(merchant: Merchant): ViolatedParam[] {
-  const alerts = alertsForMerchant(merchant.mid)
-  return PARAM_ORDER.flatMap((code) => {
-    const queues = alerts.filter((a) => a.violated.includes(code)).map((a) => ({ queueId: a.queueId, configured: configuredFor(a.queueId, code) }))
-    if (!queues.length) return []
+/** The parameters one detection queue alerted on for the merchant, in parameter order, with that queue's configuration. */
+export function violatedParamsFor(merchant: Merchant, queueId: string): ViolatedParam[] {
+  const alert = alertsForMerchant(merchant.mid).find((a) => a.queueId === queueId)
+  if (!alert) return []
+  return PARAM_ORDER.filter((code) => alert.violated.includes(code)).map((code) => {
     const p = merchant.paramActuals.find((x) => x.code === code)
-    return [{ code, queues, actual: p?.actual ?? "—", nextReAlert: p?.nextReAlert ?? null }]
+    return { code, configured: configuredFor(queueId, code), actual: p?.actual ?? "—", nextReAlert: p?.nextReAlert ?? null }
   })
 }
 
-/** The merchant's latest alert today, as "MM/DD/YYYY hh:mm:ss AM". */
+/** The merchant's latest alert today, as "MM/DD/YYYY hh:mm AM". */
 export function lastAlertedFor(mid: string): string {
   const latest = [...alertsForMerchant(mid)].sort((a, b) => minutesOf(b.time) - minutesOf(a.time))[0]
   return latest ? `${REPORT_DATE} ${latest.time}` : "—"
@@ -593,7 +633,18 @@ export function transactionsFor(merchant: Merchant): Transaction[] {
   let score = merchant.mcScore
   const [bm, bd, by] = merchant.boarded.split("/").map(Number)
   const isNew = new Date(2026, 9, 28).getTime() - new Date(by, bm - 1, bd).getTime() < 365 * 24 * 60 * 60 * 1000
-  const codePool = isNew ? ["A001", "A007", "A011", "A014", "A021"] : ["A101", "A105", "A107", "A111", "A112"]
+  // Each merchant has a few reason codes that dominate, as in real data: six codes from its group, weighted.
+  const codeRand = seeded(Number(merchant.mid.slice(-6)) * 7 + 3)
+  const group = Object.keys(MC_REASON_CODES).filter((c) => c.startsWith(isNew ? "A0" : "A1"))
+  // A seeded Fisher-Yates shuffle, so the server and the browser pick the same codes.
+  const shuffled = [...group]
+  for (let i = shuffled.length - 1; i > 0; i--) {
+    const j = Math.floor(codeRand() * (i + 1))
+    ;[shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]]
+  }
+  shuffled.length = 6
+  const codeWeights = [0.38, 0.24, 0.15, 0.11, 0.07, 0.05]
+  const codes = shuffled.map((value, i) => ({ weight: codeWeights[i], value }))
   const fileSource = `${merchant.processor.toUpperCase()}_TXN_20261028_01.dat`
   // Start at 05:48 PM on the report date and walk backwards ~7 minutes per transaction.
   const start = new Date(2026, 9, 28, 17, 48, 0)
@@ -627,7 +678,7 @@ export function transactionsFor(merchant: Merchant): Transaction[] {
       responseCode,
       fileSource,
       score,
-      reasonCode: codePool[Math.floor(rand() * codePool.length)],
+      reasonCode: pick(codeRand, codes),
     })
     score = Math.max(0, score - change)
   }
@@ -641,15 +692,19 @@ export interface Note {
   dateTime: string
   body: string
   source: "Titan" | "VisionWeb"
+  /** The status change the note was written with, from Mark Work, e.g. "Changed to Worked · Hold Funds". */
+  change?: string
+  /** The queue of that status change. */
+  queueId?: string
 }
 
 export const INITIAL_NOTES: Record<string, Note[]> = {
   "492001837716": [
-    { id: "n1", author: "Dana Ruiz", dateTime: "10/28/2026 06:40:12 PM", body: "Called owner about the $2,400 sale at 02:14:00 AM. Says it is a catering deposit for an event on 11/02/2026; invoice requested.", source: "Titan" },
-    { id: "n2", author: "Marcus Lee", dateTime: "10/21/2026 10:15:03 AM", body: "Annual review complete. Volume in line with application; no change to reserve.", source: "VisionWeb" },
+    { id: "n1", author: "Dana Ruiz", dateTime: "10/28/2026 06:40 PM", body: "Called owner about the $2,400 sale at 02:14 AM. Says it is a catering deposit for an event on 11/02/2026; invoice requested.", source: "Titan" },
+    { id: "n2", author: "Marcus Lee", dateTime: "10/21/2026 10:15 AM", body: "Annual review complete. Volume in line with application; no change to reserve.", source: "VisionWeb" },
   ],
   "492001902245": [
-    { id: "n3", author: "Marcus Lee", dateTime: "10/28/2026 12:31:44 PM", body: "Locked for review. Pulling chargeback ratio for the last 60 days.", source: "Titan" },
+    { id: "n3", author: "Marcus Lee", dateTime: "10/28/2026 12:31 PM", body: "Locked for review. Pulling chargeback ratio for the last 60 days.", source: "Titan" },
   ],
 }
 
@@ -684,10 +739,11 @@ export function formatCurrency(n: number) {
   return n < 0 ? `(${s})` : s
 }
 
+/** "MM/DD/YYYY hh:mm AM": every date and time in the app reads this way, with no seconds. */
 export function formatDateTime(d: Date) {
   const pad = (n: number) => String(n).padStart(2, "0")
   const h = d.getHours() % 12 || 12
-  return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(h)}:${pad(d.getMinutes())}:${pad(d.getSeconds())} ${d.getHours() < 12 ? "AM" : "PM"}`
+  return `${pad(d.getMonth() + 1)}/${pad(d.getDate())}/${d.getFullYear()} ${pad(h)}:${pad(d.getMinutes())} ${d.getHours() < 12 ? "AM" : "PM"}`
 }
 
 export function formatTime(d: Date) {

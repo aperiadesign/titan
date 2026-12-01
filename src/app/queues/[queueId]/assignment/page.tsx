@@ -1,12 +1,14 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Badge } from "aperia-ds5"
+import { PageHeader } from "aperia-ds5"
+import { RecordLink } from "aperia-ds5/data-table"
+import { Card, CardContent, CardHeader, CardTitle } from "aperia-ds5"
 import { cn } from "@/lib/utils"
-import { PageShell } from "@/components/titan/page-shell"
-import { QUEUES, getQueue } from "@/lib/data"
+import { QUEUES, alertsForQueue, getQueue } from "@/lib/data"
+import { reportHref } from "@/lib/routes"
+import { McLogo } from "@/components/titan/mc-logo"
 import { dqAssignmentFor } from "@/lib/dq-assignments"
 import { FiltersTable, ParametersTable } from "./assignment-tables"
 import { greenBadge } from "./styles"
@@ -24,13 +26,14 @@ function Field({ label, children, className }: { label: string; children: React.
   )
 }
 
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
+/** A titled card. A table goes straight in it (`table`), so it runs to the card's edges; other content is padded. */
+function Section({ title, table, children }: { title: string; table?: boolean; children: React.ReactNode }) {
   return (
-    <Card size="sm">
+    <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2">{children}</CardContent>
+      {table ? children : <CardContent className="flex flex-col gap-2">{children}</CardContent>}
     </Card>
   )
 }
@@ -44,18 +47,23 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
   const enabled = a.parameters.filter((p) => p.enabled)
 
   return (
-    <PageShell crumbs={[{ label: "Queue View", href: "/queues" }, { label: "DQ Assignment" }]}>
-      <div className="flex items-center justify-between gap-2">
-        <div className="flex items-center gap-2.5">
-          <h1 className="text-lg font-semibold">{queue.name}</h1>
-          <Badge className={greenBadge}>{a.status}</Badge>
-        </div>
-        <Button variant="link" className="text-link" asChild>
-          <Link href={`/queues/${queueId}`}>View Alerted Merchants</Link>
-        </Button>
-      </div>
+    <>
+      <PageHeader
+        title={queue.name}
+        media={queue.poweredBy === "Mastercard" ? <McLogo className="h-8" /> : undefined}
+        properties={[
+          ["Status", <Badge key="status" className={greenBadge}>{a.status}</Badge>],
+          // The count opens the queue's Alerted Merchants.
+          [
+            "Alerted Merchants",
+            <RecordLink key="alerted" asChild>
+              <Link href={reportHref(queueId)}>{alertsForQueue(queueId).length}</Link>
+            </RecordLink>,
+          ],
+        ]}
+      />
 
-      <Section title="Assignment information">
+      <Section title="Assignment Information">
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
           <Field label="Assignment ID">{a.assignmentId}</Field>
           <Field label="Queue Type">{a.queueType}</Field>
@@ -64,20 +72,20 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
         </div>
       </Section>
 
-      <Section title="Detection Queue Assignment Filters">
+      <Section title="Queue Assignment Filters" table>
         <FiltersTable filters={a.filters} />
       </Section>
 
-      <Section title="Parameters">
+      <Section title="MC Signals" table>
         <ParametersTable parameters={a.parameters} />
       </Section>
 
       <Section title="Match Logic">
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
-          <Field label="Match logic">{a.matchLogic}</Field>
-          <Field label="Rule" className="md:col-span-3">Alert when any one enabled parameter is violated ({enabled.map((p) => p.code).join(", ")})</Field>
+          <Field label="Match Logic">{a.matchLogic}</Field>
+          <Field label="Rule" className="md:col-span-3">Alert when any one enabled MC signal fires ({enabled.map((p) => p.code).join(", ")})</Field>
         </div>
       </Section>
-    </PageShell>
+    </>
   )
 }

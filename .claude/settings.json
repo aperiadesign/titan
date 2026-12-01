@@ -1,0 +1,15 @@
+{
+  "enabledPlugins": {
+    "aperia-ds5@aperia": true
+  },
+  "extraKnownMarketplaces": {
+    "aperia": {
+      "source": {
+        "source": "github",
+        "repo": "thuannguyen13/aperia-ds5",
+        "ref": "main"
+      },
+      "autoUpdate": true
+    }
+  }
+}
