@@ -2,9 +2,10 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
-import { Toaster } from "@/components/ui/sonner"
-import { TooltipProvider } from "@/components/ui/tooltip"
+import { AppMain, AppPane, SidebarProvider } from "aperia-ds5"
+import { Toaster } from "aperia-ds5"
+import { TooltipProvider } from "aperia-ds5"
+import { AppFrame } from "@/components/titan/app-frame"
 import { AppSidebar } from "@/components/titan/app-sidebar"
 import { DqDetailsDialog } from "@/components/titan/dq-details-dialog"
 import { TitanProvider } from "@/lib/store"
@@ -12,8 +13,8 @@ import { TitanProvider } from "@/lib/store"
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Foresight · Titan",
-  description: "Titan Foresight — Mastercard detection queues and alerted merchants",
+  title: "Aperia Risk",
+  description: "Aperia Risk: Mastercard queues and alerted merchants. Available on Ask Nanci.",
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
@@ -24,9 +25,13 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${inter.variable} font-sans antialiased`} suppressHydrationWarning>
         <TitanProvider>
           <TooltipProvider>
-            <SidebarProvider className="titan-sidebar-bg" style={{ "--sidebar-width": "16.5rem" } as React.CSSProperties}>
+            <SidebarProvider className="titan-sidebar-bg h-svh min-h-0" style={{ "--sidebar-width": "16.5rem" } as React.CSSProperties}>
               <AppSidebar />
-              <SidebarInset className="min-w-0 md:peer-data-[variant=inset]:peer-data-[state=collapsed]:ml-0">{children}</SidebarInset>
+              <AppMain>
+                <AppPane>
+                  <AppFrame>{children}</AppFrame>
+                </AppPane>
+              </AppMain>
             </SidebarProvider>
             <DqDetailsDialog />
             <Toaster

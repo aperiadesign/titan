@@ -2,46 +2,49 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ChevronLeft, ChevronRight, Search } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import {
-  Pagination,
-  PaginationContent,
-  PaginationEllipsis,
-  PaginationItem,
-  PaginationLink,
-} from "@/components/ui/pagination"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "aperia-ds5"
+import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
+import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
+import { DataTable, RecordLink, type ColumnDef as TableColumn, type DataTableFeatures } from "aperia-ds5/data-table"
+import type { FilterField } from "aperia-ds5/list"
 import { cn } from "@/lib/utils"
 import {
   PARAM_ORDER,
-  QUEUES,
   REPORT_DATE,
   alertKind,
   alertsForMerchant,
-  formatCurrency,
-  formatSigned,
   getQueue,
   mcBand,
+  minutesOf,
+  VW_PARAMETERS,
+  vwAlertsFor,
   type McBand,
   type WorkStatus,
 } from "@/lib/data"
 import { columnById, columnsForScope, lockedColumns, type ColumnDef, type ColumnId, type Row, type ViewScope } from "@/lib/columns"
 import { useTitan } from "@/lib/store"
-import { emptyMessage } from "@/lib/empty-message"
-import { applyFilters, isComplete, type FilterField, type FilterRule } from "@/lib/filters"
-import { CountBadge, McBandBadge, STATUS_LABEL, SortHeader, type SortDir } from "./badges"
-import { gridCell, gridHead } from "./grid"
-import { FilterBuilder } from "./filter-builder"
+import { CountBadge, McBandBadge, STATUS_LABEL } from "./badges"
 import { DispositionControl } from "./disposition-control"
-import { DqDetailsBadge, QueueLink, linkClass } from "./links"
+import { DqDetailsLink, QueueLink } from "./links"
+import { McLogo } from "./mc-logo"
+import { Amount, Signed } from "./numbers"
 
 export type StatusTab = "all" | WorkStatus
+
+/** A row's violated parameters: its queue's, or every queue's merged in parameter order when the row is the merchant. */
+const violatedOf = (row: Row) =>
+  row.alerts ? PARAM_ORDER.filter((code) => row.alerts!.some((a) => a.violated.includes(code))) : row.alert.violated
+
+/** One row per merchant, carrying its latest alert and all its alerts, latest first. */
+function byMerchant(rows: Row[]): Row[] {
+  const groups = new Map<string, Row[]>()
+  for (const r of rows) groups.set(r.merchant.mid, [...(groups.get(r.merchant.mid) ?? []), r])
+  return [...groups.values()].map((g) => {
+    const sorted = [...g].sort((x, y) => minutesOf(y.alert.time) - minutesOf(x.alert.time))
+    return { ...sorted[0], alerts: sorted.map((r) => r.alert) }
+  })
+}
 
 function sortValue(row: Row, id: ColumnId): string | number {
   const { merchant: m, alert: a } = row
@@ -57,7 +60,9 @@ function sortValue(row: Row, id: ColumnId): string | number {
     case "mcc":
       return m.mcc
     case "violated":
-      return a.violated.join(",")
+      return violatedOf(row).join(",")
+    case "vwAlerts":
+      return vwAlertsFor(m.mid).join(",")
     case "mcScore":
     case "mcBand":
       return m.mcScore
@@ -96,38 +101,34 @@ function sortValue(row: Row, id: ColumnId): string | number {
   }
 }
 
-function QueuesPopover({ row }: { row: Row }) {
+/** "+2" after a merchant's queue: a hover card lists every queue the merchant is alerted in, each with its violated
+ * parameters and its DQ Details. */
+function OtherQueues({ row }: { row: Row }) {
   const all = alertsForMerchant(row.merchant.mid)
   const others = all.length - 1
   if (others <= 0) return null
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="inline-flex h-5 items-center rounded-full bg-card shadow-surface px-1.5 text-xs font-medium hover:bg-accent"
-          aria-label={`${others} more queues`}
-        >
-          +{others}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[380px] p-2.5">
+    <HoverCard>
+      <HoverCardTrigger asChild>
+        <RecordLink aria-label={`${others} more queues`}>+{others}</RecordLink>
+      </HoverCardTrigger>
+      <HoverCardContent align="start" className="w-[380px]">
         <div className="text-sm font-medium">
           {row.merchant.name} · {all.length} Queues
         </div>
-        <div className="text-muted-foreground text-sm">
-          MID: {row.merchant.mid} · Report Date: 10/28/2026
-        </div>
-        <ul className="mt-3 flex flex-col">
+        <ul className="mt-2 flex flex-col">
           {all.map((a, i) => (
-            <li key={a.id} className={cn("py-2", i > 0 && "inset-shadow-edge-t")}>
+            <li key={a.id} className={cn("py-2", i > 0 && "border-t")}>
               <QueueLink queueId={a.queueId} className="text-sm" />
-              <div className="text-muted-foreground text-xs">{a.queueReason}</div>
+              <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-xs">
+                <span>{a.violated.join(", ")}</span>
+                <DqDetailsLink mid={row.merchant.mid} merchantName={row.merchant.name} queueId={a.queueId} />
+              </div>
             </li>
           ))}
         </ul>
-      </PopoverContent>
-    </Popover>
+      </HoverCardContent>
+    </HoverCard>
   )
 }
 
@@ -135,43 +136,77 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
   const { merchant: m, alert: a } = row
   switch (col.id) {
     case "disposition":
-      return <DispositionControl merchant={m} alertId={a.id} note={row.statusNote} />
+      return <DispositionControl alertId={a.id} note={row.statusNote} />
     case "mid":
       return <span className="tabular-nums">{m.mid}</span>
     case "merchantName":
       return (
-        <div className="flex min-w-0 items-center gap-2">
-          <Link href={`/merchants/${m.mid}`} className={cn(linkClass, "truncate")}>
-            {m.name}
-          </Link>
-          <DqDetailsBadge merchant={m} />
-        </div>
+        <RecordLink asChild>
+          <Link href={`/merchants/${m.mid}`}>{m.name}</Link>
+        </RecordLink>
       )
     case "queueName":
       return (
         <div className="flex items-center gap-2">
           <QueueLink queueId={a.queueId} />
-          <QueuesPopover row={row} />
+          <OtherQueues row={row} />
         </div>
       )
     case "mcc":
       return m.mcc
     case "violated":
-      return a.violated.join(", ")
+      // A merchant in several queues: its parameters merged, and DQ Details per queue in the Queue column's "+N".
+      if (row.alerts && row.alerts.length > 1) return <span className="truncate">{violatedOf(row).join(", ")}</span>
+      return (
+        <div className="flex min-w-0 items-center gap-1.5">
+          <span className="truncate">{a.violated.join(", ")}</span>
+          <DqDetailsLink mid={m.mid} merchantName={m.name} queueId={a.queueId} />
+        </div>
+      )
+    case "vwAlerts": {
+      // VisionWeb's own alerts on the merchant, beside Titan's MC Signals: each P-code names its parameter on hover.
+      const vw = vwAlertsFor(m.mid)
+      if (!vw.length) return <span className="text-muted-foreground">—</span>
+      return (
+        <span className="inline-flex flex-wrap gap-x-1">
+          {vw.map((code, i) => (
+            <Tooltip key={code}>
+              <TooltipTrigger asChild>
+                <span tabIndex={0} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                  {code}
+                  {i < vw.length - 1 && ","}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>{VW_PARAMETERS[code]?.name}</TooltipContent>
+            </Tooltip>
+          ))}
+        </span>
+      )
+    }
     case "mcScore":
-      return <span className="tabular-nums">{m.mcScore}</span>
+      // The Mastercard mark says whose score it is.
+      return (
+        <span className="inline-flex items-center gap-1.5">
+          <McLogo />
+          <span className="tabular-nums">{m.mcScore}</span>
+        </span>
+      )
     case "mcBand":
       return <McBandBadge score={m.mcScore} />
     case "scoreDelta":
-      return formatSigned(m.scoreDelta)
+      return <Signed value={m.scoreDelta} />
     case "newHigh":
-      return formatSigned(m.mcNewHigh)
+      return <Signed value={m.mcNewHigh} />
     case "jump":
-      return formatSigned(m.mcJump)
+      return <Signed value={m.mcJump} />
     case "volScore":
-      return `${formatSigned(m.volumePct, "%")} / ${formatSigned(m.scoreDelta)}`
+      return (
+        <>
+          <Signed value={m.volumePct} suffix="%" /> / <Signed value={m.scoreDelta} />
+        </>
+      )
     case "netAmount":
-      return formatCurrency(m.netAmount)
+      return <Amount value={m.netAmount} />
     case "history":
       return `${m.history90d} in 90d`
     case "alertRealert":
@@ -179,7 +214,7 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
     case "alertTime":
       return `${REPORT_DATE} ${a.time}`
     case "avgNetTicket":
-      return formatCurrency(m.avgNetTicket)
+      return <Amount value={m.avgNetTicket} />
     case "dbaName":
       return m.dba
     case "daysSinceBoarding":
@@ -187,7 +222,7 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
     case "feedHealth":
       return m.feedHealth
     case "largestTxn":
-      return formatCurrency(m.largestTxn)
+      return <Amount value={m.largestTxn} />
     case "mcHighToday":
       return m.mcHighToday
     case "mcScore24hAvg":
@@ -203,174 +238,83 @@ const NUMERIC: ColumnId[] = [
   "mcScore", "scoreDelta", "newHigh", "jump", "volScore", "netAmount", "history", "avgNetTicket",
   "daysSinceBoarding", "largestTxn", "mcHighToday", "mcScore24hAvg", "txnCount",
 ]
+const MONEY: ColumnId[] = ["netAmount", "avgNetTicket", "largestTxn"]
+// Numbers start at the largest, the order users read them in.
+const DESC: ColumnId[] = [...NUMERIC, "alertTime"]
+
+const choices = (values: string[]) => values.map((v) => ({ value: v, text: v }))
 
 /** One filter field per column the grid can show in this scope (visible or hidden in the current view). */
 function filterFields(scope: ViewScope): FilterField<Row>[] {
-  return columnsForScope(scope).flatMap((c): FilterField<Row>[] => {
+  return columnsForScope(scope).map((c): FilterField<Row> => {
     const label = c.label
     switch (c.id) {
       case "disposition":
-        return [{ id: c.id, label, type: "enum", options: ["Unworked", "WIP", "Worked"], get: (r) => STATUS_LABEL[r.status] }]
+        return { id: c.id, label, type: "enum", options: choices(["Unworked", "WIP", "Worked"]), read: (r) => STATUS_LABEL[r.status] }
       case "mcBand":
-        return [{ id: c.id, label, type: "enum", options: BANDS, get: (r) => mcBand(r.merchant.mcScore) }]
+        return { id: c.id, label, type: "enum", options: choices(BANDS), read: (r) => mcBand(r.merchant.mcScore) }
       case "queueName":
-        return [{ id: c.id, label, type: "enum", options: QUEUES.map((q) => q.name), get: (r) => getQueue(r.alert.queueId)?.name ?? "" }]
+        // Typed text: new detection queues keep arriving, so the filter is not a fixed list.
+        return { id: c.id, label, type: "text", read: (r) => (r.alerts ?? [r.alert]).map((a) => getQueue(a.queueId)?.name ?? "").join(" · ") }
       case "violated":
-        return [{ id: c.id, label, type: "enum", options: PARAM_ORDER, get: (r) => r.alert.violated }]
+        return { id: c.id, label, type: "enum", options: choices(PARAM_ORDER), read: (r) => violatedOf(r) }
       case "alertRealert":
-        return [
-          { id: "alertKind", label: "Alert/Re-Alert", type: "enum", options: ["Alert", "Re-Alert"], get: (r) => alertKind(r.alert) },
-        ]
+        return { id: c.id, label, type: "enum", options: choices(["Alert", "Re-Alert"]), read: (r) => alertKind(r.alert) }
+      case "vwAlerts":
+        return { id: c.id, label, type: "enum", options: Object.keys(VW_PARAMETERS).map((v) => ({ value: v, text: `${v} · ${VW_PARAMETERS[v].name}` })), read: (r) => vwAlertsFor(r.merchant.mid) }
       default:
-        return [
-          NUMERIC.includes(c.id)
-            ? { id: c.id, label, type: "number", get: (r) => Number(sortValue(r, c.id)) }
-            : { id: c.id, label, type: "text", get: (r) => String(sortValue(r, c.id)) },
-        ]
+        if (MONEY.includes(c.id)) return { id: c.id, label, type: "money", read: (r) => Number(sortValue(r, c.id)) }
+        if (NUMERIC.includes(c.id)) return { id: c.id, label, type: "number", read: (r) => Number(sortValue(r, c.id)) }
+        return { id: c.id, label, type: "text", read: (r) => String(sortValue(r, c.id)) }
     }
   })
 }
 
-function pageList(page: number, pages: number): (number | "…")[] {
-  if (pages <= 7) return Array.from({ length: pages }, (_, i) => i + 1)
-  const out: (number | "…")[] = [1]
-  const start = Math.max(2, page - 1)
-  const end = Math.min(pages - 1, page + 1)
-  if (start > 2) out.push("…")
-  for (let i = start; i <= end; i++) out.push(i)
-  if (end < pages - 1) out.push("…")
-  out.push(pages)
-  return out
+/** A Titan column as a DataTable column: its value sorts and searches, its cell renders as before. */
+function tableColumn(col: ColumnDef): TableColumn<DataTableFeatures, Row> {
+  return {
+    id: col.id,
+    accessorFn: (row) => sortValue(row, col.id),
+    header: col.header ?? col.label,
+    sortDescFirst: DESC.includes(col.id),
+    // Each column keeps the width Titan set for it, so values have room to breathe.
+    meta: { align: col.align === "right" ? "right" : undefined, cellClassName: col.minWidth },
+    cell: ({ row }) => <Cell row={row.original} col={col} />,
+  }
 }
 
-/** Rows on one page by default. Every grid shows pagination only when it has more rows than this. */
-export const PAGE_SIZE = 10
-
-/** The footer under every paginated grid: rows shown, page links and rows per page. */
-export function GridFooter({
-  shown,
-  total,
-  page,
-  pages,
-  onPage,
-  pageSize,
-  onPageSize,
-}: {
-  shown: number
-  total: number
-  page: number
-  pages: number
-  onPage: (page: number) => void
-  pageSize: number
-  onPageSize: (size: number) => void
-}) {
-  return (
-    <div className="flex flex-wrap items-center justify-between gap-4">
-      <span className="text-muted-foreground text-sm">
-        Showing {shown} of {total}
-      </span>
-      <GridPagination page={page} pages={pages} onPage={onPage} />
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-medium">Rows per page</span>
-        <Select value={String(pageSize)} onValueChange={(v) => onPageSize(Number(v))}>
-          <SelectTrigger size="sm" className="w-[70px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {[5, 10, 20, 50].map((n) => (
-              <SelectItem key={n} value={String(n)}>
-                {n}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-    </div>
-  )
-}
-
-export function GridPagination({
-  page,
-  pages,
-  onPage,
-  className,
-}: {
-  page: number
-  pages: number
-  onPage: (p: number) => void
-  className?: string
-}) {
-  return (
-    <Pagination className={cn("mx-0 w-auto", className)}>
-      <PaginationContent>
-        <PaginationItem>
-          <Button variant="ghost" disabled={page <= 1} onClick={() => onPage(page - 1)}>
-            <ChevronLeft /> Previous
-          </Button>
-        </PaginationItem>
-        {pageList(page, pages).map((p, i) => (
-          <PaginationItem key={`${p}-${i}`}>
-            {p === "…" ? (
-              <PaginationEllipsis />
-            ) : (
-              <PaginationLink
-                href="#"
-                size="icon"
-                isActive={p === page}
-                className="size-8"
-                onClick={(e) => {
-                  e.preventDefault()
-                  onPage(p)
-                }}
-              >
-                {p}
-              </PaginationLink>
-            )}
-          </PaginationItem>
-        ))}
-        <PaginationItem>
-          <Button variant="ghost" disabled={page >= pages} onClick={() => onPage(page + 1)}>
-            Next <ChevronRight />
-          </Button>
-        </PaginationItem>
-      </PaginationContent>
-    </Pagination>
-  )
-}
+const TABS: [StatusTab, string][] = [
+  ["all", "All"],
+  ["unworked", "Unworked"],
+  ["wip", "WIP"],
+  ["worked", "Worked"],
+]
 
 export function AlertGrid({
   rows,
   scope,
-  paginate = false,
   initialTab = "all",
-  toolbar,
 }: {
   rows: Row[]
   scope: ViewScope
-  paginate?: boolean
-  /** Controls shown at the start of the Filter and Search row (Merchant View puts Report Date and View there). */
-  toolbar?: React.ReactNode
-  /** The status tab the grid opens on, such as the one a Queue View count links to. */
+  /** The status tab the grid opens on, such as the one a Queues count links to. */
   initialTab?: StatusTab
 }) {
   const { viewState } = useTitan()
   const state = viewState[scope]
   const view = state.views.find((v) => v.id === state.activeId) ?? state.views[0]
 
-  // Work status is per queue, so only queue grids show it: the status tabs, the pinned Disposition column and its taller rows.
+  // Work status is per queue, so only queue grids show it: the status tabs and the Disposition column.
   const queueLevel = scope === "queue"
   const [tab, setTab] = React.useState<StatusTab>(initialTab)
-  const [query, setQuery] = React.useState("")
-  const [rules, setRules] = React.useState<FilterRule[]>([])
   const fields = React.useMemo(() => filterFields(scope), [scope])
-  const [sort, setSort] = React.useState<{ id: ColumnId; dir: Exclude<SortDir, null> } | null>(null)
-  const [page, setPage] = React.useState(1)
-  const [pageSize, setPageSize] = React.useState(PAGE_SIZE)
 
   // Same order as Edit View: the locked columns first, then the view's visible columns in its order.
-  // In queue grids Disposition is locked first, so it is the column that stays pinned while the rest scroll.
-  const chosen = view?.columns.filter((c) => c.visible).map((c) => columnById(c.id)) ?? []
-  const columns: ColumnDef[] = [...lockedColumns(scope), ...chosen]
+  const viewColumns = view?.columns
+  const columns = React.useMemo(() => {
+    const chosen = viewColumns?.filter((c) => c.visible).map((c) => columnById(c.id)) ?? []
+    return [...lockedColumns(scope), ...chosen].map(tableColumn)
+  }, [scope, viewColumns])
 
   const counts = {
     all: rows.length,
@@ -378,134 +322,30 @@ export function AlertGrid({
     wip: rows.filter((r) => r.status === "wip").length,
     worked: rows.filter((r) => r.status === "worked").length,
   }
-
-  const q = query.trim().toLowerCase()
-  let filtered = applyFilters(rows, rules, fields).filter(
-    (r) =>
-      (tab === "all" || r.status === tab) &&
-      (!q || r.merchant.mid.includes(q) || r.merchant.name.toLowerCase().includes(q))
-  )
-  if (sort) {
-    filtered = [...filtered].sort((a, b) => {
-      const va = sortValue(a, sort.id)
-      const vb = sortValue(b, sort.id)
-      const c = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb))
-      return sort.dir === "asc" ? c : -c
-    })
-  }
-
-  const empty = emptyMessage("alerted merchants", { filtered: rules.some(isComplete), searched: !!q, loaded: rows.length > 0 })
-
-  // Pagination shows only when the rows outgrow one default page; otherwise every row shows, whatever page size is set.
-  const paged = paginate && filtered.length > PAGE_SIZE
-  const pages = paged ? Math.max(1, Math.ceil(filtered.length / pageSize)) : 1
-  const current = Math.min(page, pages)
-  const visible = paged ? filtered.slice((current - 1) * pageSize, current * pageSize) : filtered
-
-  React.useEffect(() => setPage(1), [tab, query, rules, pageSize])
-
-  const cycleSort = (id: ColumnId) =>
-    setSort((s) => (s?.id !== id ? { id, dir: "asc" } : s.dir === "asc" ? { id, dir: "desc" } : null))
+  // The unified grid (every queue) has one row per merchant; a queue's grid has one row per merchant in that queue.
+  const base = React.useMemo(() => (queueLevel ? rows : byMerchant(rows)), [queueLevel, rows])
+  const data = tab === "all" ? base : base.filter((r) => r.status === tab)
 
   return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {toolbar}
-        {queueLevel && (
-          <Tabs value={tab} onValueChange={(v) => setTab(v as StatusTab)}>
-            <TabsList>
-              {(
-                [
-                  ["all", "All"],
-                  ["unworked", "Unworked"],
-                  ["wip", "WIP"],
-                  ["worked", "Worked"],
-                ] as const
-              ).map(([value, label]) => (
-                <TabsTrigger key={value} value={value} className="gap-1.5 px-2">
-                  {label}
-                  <CountBadge count={counts[value]} active={tab === value} />
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        )}
-        <div className="flex items-center gap-2">
-          <FilterBuilder fields={fields} rules={rules} onChange={setRules} />
-          <InputGroup className="h-8 w-full sm:w-[300px]">
-            <InputGroupAddon>
-              <Search />
-            </InputGroupAddon>
-            <InputGroupInput
-              placeholder="Search MID or Merchant Name"
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-            />
-          </InputGroup>
-        </div>
-      </div>
-
-      {/* The grid and its footer sit 12px apart, as in every grid with pagination. */}
-      <div className="flex flex-col gap-3">
-      <div className="surface overflow-hidden">
-        <Table className="text-sm">
-          <TableHeader className="bg-muted">
-            <TableRow className="hover:bg-muted">
-              {columns.map((col, i) => (
-                <TableHead
-                  key={col.id}
-                  style={{ minWidth: col.width }}
-                  className={cn(
-                    gridHead,
-                    col.align === "right" && "text-right",
-                    queueLevel && i === 0 && "bg-muted sticky left-0 z-20 after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border"
-                  )}
-                >
-                  <SortHeader
-                    label={col.header ?? col.label}
-                    dir={sort?.id === col.id ? sort.dir : null}
-                    onClick={() => cycleSort(col.id)}
-                    align={col.align}
-                  />
-                </TableHead>
-              ))}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {visible.map((row, ri) => (
-              <TableRow
-                key={row.alert.id}
-                className={cn(queueLevel ? "h-14" : "h-10", "hover:bg-zinc-100", ri % 2 === 1 ? "bg-zinc-50" : "bg-card")}
-              >
-                {columns.map((col, i) => (
-                  <TableCell
-                    key={col.id}
-                    className={cn(
-                      gridCell,
-                      "py-2",
-                      col.align === "right" && "text-right tabular-nums",
-                      queueLevel && i === 0 && "sticky left-0 z-10 bg-inherit after:pointer-events-none after:absolute after:inset-y-0 after:right-0 after:w-px after:bg-border"
-                    )}
-                  >
-                    <Cell row={row} col={col} />
-                  </TableCell>
-                ))}
-              </TableRow>
+    <DataTable
+      columns={columns}
+      data={data}
+      noun={["alerted merchant", "alerted merchants"]}
+      search={{ placeholder: "Search MID or merchant name" }}
+      filters={{ fields }}
+    >
+      {queueLevel && (
+        <Tabs value={tab} onValueChange={(v) => setTab(v as StatusTab)}>
+          <TabsList>
+            {TABS.map(([value, label]) => (
+              <TabsTrigger key={value} value={value} className="gap-1.5 px-2">
+                {label}
+                <CountBadge count={counts[value]} active={tab === value} />
+              </TabsTrigger>
             ))}
-          </TableBody>
-        </Table>
-        {/* Outside the table, so it centers in the visible grid rather than across its full scroll width. */}
-        {visible.length === 0 && (
-          <div className="text-muted-foreground flex h-24 items-center justify-center text-sm">
-            {empty}
-          </div>
-        )}
-      </div>
-
-      {paged && (
-        <GridFooter shown={visible.length} total={filtered.length} page={current} pages={pages} onPage={setPage} pageSize={pageSize} onPageSize={setPageSize} />
+          </TabsList>
+        </Tabs>
       )}
-      </div>
-    </div>
+    </DataTable>
   )
 }

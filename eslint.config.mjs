@@ -1,25 +1,15 @@
-import { dirname } from "path";
-import { fileURLToPath } from "url";
-import { FlatCompat } from "@eslint/eslintrc";
+import { defineConfig, globalIgnores } from "eslint/config";
+import nextVitals from "eslint-config-next/core-web-vitals";
+import nextTs from "eslint-config-next/typescript";
+import aperia from "aperia-ds5/eslint";
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-const compat = new FlatCompat({
-  baseDirectory: __dirname,
-});
-
-const eslintConfig = [
-  ...compat.extends("next/core-web-vitals", "next/typescript"),
-  {
-    ignores: [
-      "node_modules/**",
-      ".next/**",
-      "out/**",
-      "build/**",
-      "next-env.d.ts",
-    ],
-  },
-];
+// eslint-config-next 16 ships flat configs, so they are spread in directly.
+const eslintConfig = defineConfig([
+  ...nextVitals,
+  ...nextTs,
+  // aperia-ds5: import sonner, recharts, TanStack Table and Radix from aperia-ds5, and use DatePicker over a native date input.
+  ...aperia,
+  globalIgnores(["node_modules/**", ".next/**", ".next-build/**", "out/**", "build/**", "next-env.d.ts"]),
+]);
 
 export default eslintConfig;

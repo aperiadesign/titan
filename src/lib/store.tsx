@@ -45,7 +45,8 @@ interface TitanState {
   deleteView: (scope: ViewScope, id: string) => void
 
   notes: Record<string, Note[]>
-  addNote: (mid: string, body: string) => void
+  /** Add a note to the merchant; from Mark Work it carries the status change and its queue. */
+  addNote: (mid: string, body: string, extra?: { change?: string; queueId?: string }) => void
   updateNote: (mid: string, id: string, body: string) => void
   deleteNote: (mid: string, id: string) => void
 
@@ -53,13 +54,13 @@ interface TitanState {
   createCase: (mid: string) => void
 
   /** The merchant whose DQ Details dialog is open, and the tab it opens on. */
+  /** The merchant and the detection queue whose DQ Details are open: the parameters that queue alerted on. */
   dqMid: string | null
-  dqTab: DqTab
-  openDqDetails: (mid: string, tab?: DqTab) => void
+  dqQueueId: string | null
+  openDqDetails: (mid: string, queueId: string) => void
   closeDqDetails: () => void
 }
 
-export type DqTab = "cycles" | "history"
 
 const TitanContext = React.createContext<TitanState | null>(null)
 
@@ -101,7 +102,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
   const [notes, setNotes] = React.useState(INITIAL_NOTES)
   const [cases, setCases] = React.useState(INITIAL_CASES)
   const [dqMid, setDqMid] = React.useState<string | null>(null)
-  const [dqTab, setDqTab] = React.useState<DqTab>("cycles")
+  const [dqQueueId, setDqQueueId] = React.useState<string | null>(null)
 
   const value = React.useMemo<TitanState>(
     () => ({
@@ -156,7 +157,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
           }
         }),
       notes,
-      addNote: (mid, body) =>
+      addNote: (mid, body, extra) =>
         setNotes((p) => ({
           ...p,
           [mid]: [
@@ -166,6 +167,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
               dateTime: formatDateTime(new Date()),
               body,
               source: "Titan",
+              ...extra,
             },
             ...(p[mid] ?? []),
           ],
@@ -187,14 +189,14 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
           }
         }),
       dqMid,
-      dqTab,
-      openDqDetails: (mid, tab = "cycles") => {
-        setDqTab(tab)
+      dqQueueId,
+      openDqDetails: (mid, queueId) => {
+        setDqQueueId(queueId)
         setDqMid(mid)
       },
       closeDqDetails: () => setDqMid(null),
     }),
-    [reportDate, statuses, viewState, notes, cases, dqMid, dqTab]
+    [reportDate, statuses, viewState, notes, cases, dqMid, dqQueueId]
   )
 
   return <TitanContext.Provider value={value}>{children}</TitanContext.Provider>

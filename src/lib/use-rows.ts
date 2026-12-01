@@ -1,6 +1,6 @@
 "use client"
 
-import { ALERTS, getMerchant, type Alert } from "./data"
+import { ALERTS, getMerchant, vwAlertsFor, type Alert } from "./data"
 import type { Row } from "./columns"
 import { useTitan } from "./store"
 
@@ -21,5 +21,7 @@ export function summarize(rows: Row[]) {
   const worked = rows.filter((r) => r.status === "worked").length
   const total = rows.length
   const netAmount = rows.reduce((s, r) => s + r.merchant.netAmount, 0)
-  return { total, unworked, wip, worked, pctWorked: total ? Math.round((worked / total) * 100) : 0, netAmount }
+  // Alerted merchants that VisionWeb also alerted on (with VW Parameters), and those it did not: the two systems' overlap.
+  const withVw = rows.filter((r) => vwAlertsFor(r.merchant.mid).length > 0).length
+  return { total, withVw, withoutVw: total - withVw, unworked, wip, worked, pctWorked: total ? Math.round((worked / total) * 100) : 0, netAmount }
 }
