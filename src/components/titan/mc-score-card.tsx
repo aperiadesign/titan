@@ -52,7 +52,8 @@ const BANDS = [
 /** The merchant's MC score now, against its usual level, and its lowest, average and highest score by period. */
 export function McScoreCard({ merchant }: { merchant: Merchant }) {
   const [mode, setMode] = React.useState<"chart" | "grid">("chart")
-  const data = merchant.scoreStats.map((s) => ({ period: SHORT[s.label] ?? s.label, ...s.stats }))
+  // Oldest period on the left, the latest (24H) on the right, so time reads left to right in the chart and the grid.
+  const data = [...merchant.scoreStats].reverse().map((s) => ({ period: SHORT[s.label] ?? s.label, ...s.stats }))
   const prior30 = merchant.scoreStats.find((s) => s.label === "Prior 30 Days")?.stats.average
   // The plot starts at the band below its lowest point, so the lines and the bands they sit in read clearly.
   const floor = Math.max(0, Math.floor((Math.min(...data.map((d) => d.lowest)) - 50) / 200) * 200)
