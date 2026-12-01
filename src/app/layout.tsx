@@ -13,8 +13,8 @@ import { TitanProvider } from "@/lib/store"
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] })
 
 export const metadata: Metadata = {
-  title: "Foresight · Titan",
-  description: "Titan Foresight — Mastercard queues and alerted merchants",
+  title: "Aperia Risk",
+  description: "Aperia Risk: Mastercard queues and alerted merchants. Available on Ask Nanci.",
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
