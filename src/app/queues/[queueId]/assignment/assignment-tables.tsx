@@ -2,26 +2,13 @@
 
 import * as React from "react"
 
-import { Badge } from "@/components/ui/badge"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { cn } from "@/lib/utils"
-import { SortHeader } from "@/components/titan/badges"
-import { gridCell, gridHead, gridRow } from "@/components/titan/grid"
+import { Badge } from "aperia-ds5"
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "aperia-ds5"
+import type { SortField } from "aperia-ds5/list"
+import { useHeadingSort } from "@/components/titan/heading-sort"
 import { PARAMETERS } from "@/lib/data"
 import type { DqAssignment } from "@/lib/dq-assignments"
-import { useSort } from "@/lib/use-sort"
 import { greenBadge } from "./styles"
-import { EmptyRow } from "@/components/titan/empty-row"
-import { emptyMessage } from "@/lib/empty-message"
-
-
-function SubTable({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-lg bg-card shadow-surface">
-      <Table>{children}</Table>
-    </div>
-  )
-}
 
 /** A value with its grey second line, as every cell in the assignment tables shows it. */
 function Two({ main, sub }: { main: React.ReactNode; sub?: React.ReactNode }) {
@@ -33,95 +20,88 @@ function Two({ main, sub }: { main: React.ReactNode; sub?: React.ReactNode }) {
   )
 }
 
+type Filter = DqAssignment["filters"][number]
+type Parameter = DqAssignment["parameters"][number]
+
+const FILTER_SORT: SortField<Filter>[] = [
+  { value: "filter", label: "Filter", read: (f) => f.filter },
+  { value: "rule", label: "Rule", read: (f) => f.rule },
+  { value: "value", label: "Value", read: (f) => f.value },
+]
+
+const PARAMETER_SORT: SortField<Parameter>[] = [
+  { value: "enabled", label: "Enabled", read: (p) => (p.enabled ? 0 : 1) },
+  { value: "parameter", label: "MC Signal", read: (p) => p.code },
+  { value: "indicator", label: "Signal Indicator", read: (p) => p.indicator },
+  { value: "threshold", label: "Signal Threshold", read: (p) => p.threshold?.value ?? "" },
+  { value: "settings", label: "Settings", read: (p) => p.settings },
+  { value: "reAlert", label: "Re-Alert Increment", read: (p) => p.reAlert },
+]
+
+/** The assignment's filters, straight in their card, sorted from the headings. */
 export function FiltersTable({ filters }: { filters: DqAssignment["filters"] }) {
-  const { sorted, toggle, dirOf } = useSort(filters, { filter: (f) => f.filter, rule: (f) => f.rule, value: (f) => f.value })
-  const head = (key: Parameters<typeof toggle>[0], label: string, width?: string) => (
-    <TableHead className={cn(gridHead, width)}>
-      <SortHeader label={label} dir={dirOf(key)} onClick={() => toggle(key)} />
-    </TableHead>
-  )
+  const { sorted, head } = useHeadingSort(filters, FILTER_SORT)
   return (
-    <SubTable>
-      <TableHeader className="bg-muted">
-        <TableRow className="hover:bg-muted">
-          {head("filter", "Filter", "w-[240px]")}
-          {head("rule", "Rule", "w-[200px]")}
-          {head("value", "Value")}
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {head("filter", "w-[240px]")}
+          {head("rule", "w-[200px]")}
+          {head("value")}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {sorted.length === 0 && <EmptyRow colSpan={3}>{emptyMessage("data")}</EmptyRow>}
-        {sorted.map((f, i) => (
-          <TableRow key={f.filter} className={gridRow(i, f.note ? "h-14" : "h-11")}>
-            <TableCell className={gridCell}>{f.filter}</TableCell>
-            <TableCell className={gridCell}>{f.rule}</TableCell>
-            <TableCell className={gridCell}>
+        {sorted.map((f) => (
+          <TableRow key={f.filter}>
+            <TableCell>{f.filter}</TableCell>
+            <TableCell>{f.rule}</TableCell>
+            <TableCell>
               <Two main={f.value} sub={f.note} />
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
-    </SubTable>
+    </Table>
   )
 }
 
+/** The assignment's parameters, straight in their card, sorted from the headings. */
 export function ParametersTable({ parameters }: { parameters: DqAssignment["parameters"] }) {
-  const { sorted, toggle, dirOf } = useSort(parameters, {
-    enabled: (p) => (p.enabled ? 0 : 1),
-    parameter: (p) => p.code,
-    indicator: (p) => p.indicator,
-    threshold: (p) => p.threshold?.value ?? "",
-    settings: (p) => p.settings,
-    reAlert: (p) => p.reAlert,
-  })
-  const head = (key: Parameters<typeof toggle>[0], label: string, width?: string) => (
-    <TableHead className={cn(gridHead, width)}>
-      <SortHeader label={label} dir={dirOf(key)} onClick={() => toggle(key)} />
-    </TableHead>
-  )
+  const { sorted, head } = useHeadingSort(parameters, PARAMETER_SORT)
   return (
-    <SubTable>
-      <TableHeader className="bg-muted">
-        <TableRow className="hover:bg-muted">
-          {head("enabled", "Enabled", "w-[110px]")}
-          {head("parameter", "Parameter", "w-[220px]")}
-          {head("indicator", "Parameter Indicator", "w-[220px]")}
-          {head("threshold", "Parameter Threshold", "w-[204px]")}
-          {head("settings", "Settings", "w-[180px]")}
-          {head("reAlert", "Re-Alert Increment")}
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {head("enabled", "w-[110px]")}
+          {head("parameter", "w-[220px]")}
+          {head("indicator", "w-[220px]")}
+          {head("threshold", "w-[204px]")}
+          {head("settings", "w-[180px]")}
+          {head("reAlert")}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {sorted.length === 0 && <EmptyRow colSpan={6}>{emptyMessage("data")}</EmptyRow>}
-        {sorted.map((p, i) => (
-          <TableRow key={p.code} className={gridRow(i, "h-[52px]")}>
-            <TableCell className={gridCell}>
-              {p.enabled ? (
-                <Badge className={greenBadge}>Yes</Badge>
-              ) : (
-                <Badge variant="outline" className="rounded-full">
-                  No
-                </Badge>
-              )}
+        {sorted.map((p) => (
+          <TableRow key={p.code}>
+            <TableCell>
+              {p.enabled ? <Badge className={greenBadge}>Yes</Badge> : <Badge variant="outline">No</Badge>}
             </TableCell>
-            <TableCell className={gridCell}>
+            <TableCell>
               <Two main={p.code} sub={PARAMETERS[p.code].name} />
             </TableCell>
-            <TableCell className={gridCell}>
+            <TableCell>
               <Two main={p.indicator} sub={p.indicatorNote} />
             </TableCell>
-            <TableCell className={cn(gridCell, "max-w-[204px] truncate")}>
-              {p.threshold ? <Two main={p.threshold.value} sub={p.threshold.note} /> : "Not used"}
-            </TableCell>
-            <TableCell className={gridCell}>
+            <TableCell>{p.threshold ? <Two main={p.threshold.value} sub={p.threshold.note} /> : "Not used"}</TableCell>
+            <TableCell>
               <Two main={p.settings} sub={p.settingsNote} />
             </TableCell>
-            <TableCell className={gridCell}>
+            <TableCell>
               <Two main={p.reAlert} sub={p.reAlertNote} />
             </TableCell>
           </TableRow>
         ))}
       </TableBody>
-    </SubTable>
+    </Table>
   )
 }

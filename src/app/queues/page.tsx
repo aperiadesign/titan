@@ -1,59 +1,39 @@
 "use client"
 
-import * as React from "react"
 import Link from "next/link"
-import { Ellipsis, Search } from "lucide-react"
+import { Ellipsis } from "lucide-react"
 
-import { Button } from "@/components/ui/button"
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
-
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
+import { Button, PageHeader } from "aperia-ds5"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "aperia-ds5"
+import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
+import { DataTable, RecordLink, type ColumnDef, type DataTableFeatures } from "aperia-ds5/data-table"
+import type { FilterField } from "aperia-ds5/list"
 import { cn } from "@/lib/utils"
-import { SortHeader, type SortDir } from "@/components/titan/badges"
-import { FilterBuilder } from "@/components/titan/filter-builder"
-import { gridCell, gridHead, gridRow } from "@/components/titan/grid"
-import { emptyMessage } from "@/lib/empty-message"
-import { applyFilters, isComplete, type FilterField, type FilterRule } from "@/lib/filters"
-import { PageShell } from "@/components/titan/page-shell"
-import { QueueLink, linkClass, reportHref } from "@/components/titan/links"
+import { QueueName, assignmentHref, reportHref } from "@/components/titan/links"
 import { ReportDatePicker } from "@/components/titan/toolbar"
-import { QUEUES, alertsForQueue, formatCurrency } from "@/lib/data"
+import { QUEUES, alertsForQueue } from "@/lib/data"
 import { summarize, useRows } from "@/lib/use-rows"
+import { Amount } from "@/components/titan/numbers"
 
-type Key = "name" | "total" | "unworked" | "wip" | "worked" | "pctWorked" | "netAmount"
+type QueueRow = { id: string; name: string } & ReturnType<typeof summarize>
 
-const COLS: { key: Key; label: string; right?: boolean; width?: string }[] = [
-  { key: "name", label: "Detection Queue", width: "min-w-[250px]" },
-  { key: "total", label: "Alerted Merchants", right: true, width: "w-[170px]" },
-  { key: "unworked", label: "Unworked", right: true, width: "w-[120px]" },
-  { key: "wip", label: "WIP", right: true, width: "w-[70px]" },
-  { key: "worked", label: "Worked", right: true, width: "w-[100px]" },
-  { key: "pctWorked", label: "% Worked", right: true, width: "w-[110px]" },
-  { key: "netAmount", label: "Today's Net Amount", right: true, width: "w-[180px]" },
-]
-
-type QueueRow = { name: string } & Record<Exclude<Key, "name">, number>
-
-const FIELDS: FilterField<QueueRow>[] = COLS.map((c) =>
-  c.key === "name"
-    ? { id: c.key, label: c.label, type: "text" as const, get: (q: QueueRow) => q.name }
-    : { id: c.key, label: c.label, type: "number" as const, get: (q: QueueRow) => q[c.key as Exclude<Key, "name">] }
-)
+/** A status count; a non-zero count is set in medium weight so the queues with work stand out. */
+function Count({ count }: { count: number }) {
+  return <span className={cn("tabular-nums", count > 0 && "font-medium")}>{count}</span>
+}
 
 /** View Alerted Merchants, then the rest of the queue's actions behind More Actions. */
-function QueueActions({ queueId, queueName }: { queueId: string; queueName: string }) {
+function QueueActions({ queue }: { queue: QueueRow }) {
   return (
     <div className="flex items-center justify-end gap-1">
-      <Link href={reportHref(queueId)} className={cn(linkClass, "whitespace-nowrap")}>
-        View Alerted Merchants
-      </Link>
+      <RecordLink asChild>
+        <Link href={reportHref(queue.id)}>View Alerted Merchants</Link>
+      </RecordLink>
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${queueName}`}>
+              <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${queue.name}`}>
                 <Ellipsis />
               </Button>
             </DropdownMenuTrigger>
@@ -61,6 +41,9 @@ function QueueActions({ queueId, queueName }: { queueId: string; queueName: stri
           <TooltipContent>More Actions</TooltipContent>
         </Tooltip>
         <DropdownMenuContent align="end">
+          <DropdownMenuItem asChild>
+            <Link href={assignmentHref(queue.id)}>Queue Assignment</Link>
+          </DropdownMenuItem>
           {/* Next Queue and Security Report get their own pages later; until then they lead nowhere. */}
           <DropdownMenuItem>Next Queue</DropdownMenuItem>
           <DropdownMenuItem>Security Report</DropdownMenuItem>
@@ -70,99 +53,66 @@ function QueueActions({ queueId, queueName }: { queueId: string; queueName: stri
   )
 }
 
-/** A status count; a non-zero count is set in medium weight so the queues with work stand out. */
-function CountCell({ count }: { count: number }) {
-  return <TableCell className={cn(gridCell, "text-right tabular-nums", count > 0 && "font-medium")}>{count}</TableCell>
-}
+// Counts and amounts start at the largest, the order users read them in.
+const numeric = { sortDescFirst: true } as const
+
+const columns: ColumnDef<DataTableFeatures, QueueRow>[] = [
+  {
+    accessorKey: "name", meta: { cellClassName: "min-w-[250px]" },
+    header: "Queue",
+    // Plain text: the queue's assignment opens from More Actions.
+    cell: ({ row }) => <QueueName queueId={row.original.id} />,
+  },
+  { accessorKey: "total", meta: { align: "right", cellClassName: "min-w-[170px]" }, header: "Alerted Merchants", ...numeric, cell: ({ row }) => <span className="tabular-nums">{row.original.total}</span> },
+  { accessorKey: "unworked", meta: { align: "right", cellClassName: "min-w-[120px]" }, header: "Unworked", ...numeric, cell: ({ row }) => <Count count={row.original.unworked} /> },
+  { accessorKey: "wip", meta: { align: "right", cellClassName: "min-w-[90px]" }, header: "WIP", ...numeric, cell: ({ row }) => <Count count={row.original.wip} /> },
+  { accessorKey: "worked", meta: { align: "right", cellClassName: "min-w-[110px]" }, header: "Worked", ...numeric, cell: ({ row }) => <Count count={row.original.worked} /> },
+  { accessorKey: "pctWorked", meta: { align: "right", cellClassName: "min-w-[120px]" }, header: "% Worked", ...numeric, cell: ({ row }) => <span className="tabular-nums">{row.original.pctWorked}%</span> },
+  {
+    accessorKey: "netAmount", meta: { align: "right", cellClassName: "min-w-[180px]" },
+    header: "Today's Net Amount",
+    ...numeric,
+    cell: ({ row }) => <Amount value={row.original.netAmount} />,
+  },
+  {
+    id: "actions",
+    header: () => <span className="sr-only">Actions</span>,
+    enableSorting: false,
+    enableHiding: false,
+    enableGlobalFilter: false,
+    cell: ({ row }) => <QueueActions queue={row.original} />,
+  },
+]
+
+const filterFields: FilterField<QueueRow>[] = [
+  { id: "name", label: "Queue", type: "text", read: (q) => q.name },
+  { id: "total", label: "Alerted Merchants", type: "number", read: (q) => q.total },
+  { id: "unworked", label: "Unworked", type: "number", read: (q) => q.unworked },
+  { id: "wip", label: "WIP", type: "number", read: (q) => q.wip },
+  { id: "worked", label: "Worked", type: "number", read: (q) => q.worked },
+  { id: "pctWorked", label: "% Worked", type: "number", read: (q) => q.pctWorked },
+  { id: "netAmount", label: "Today's Net Amount", type: "money", read: (q) => q.netAmount },
+]
 
 export default function QueueViewPage() {
   const rows = useRows()
-  const [query, setQuery] = React.useState("")
-  const [rules, setRules] = React.useState<FilterRule[]>([])
-  const [sort, setSort] = React.useState<{ key: Key; dir: Exclude<SortDir, null> } | null>(null)
-
-  let data = QUEUES.map((q) => ({
-    ...q,
+  const data: QueueRow[] = QUEUES.map((q) => ({
+    id: q.id,
+    name: q.name,
     ...summarize(rows.filter((r) => alertsForQueue(q.id).some((a) => a.id === r.alert.id))),
-  })).filter((q) => q.name.toLowerCase().includes(query.trim().toLowerCase()))
-  data = applyFilters(data, rules, FIELDS)
-
-  if (sort) {
-    data = [...data].sort((a, b) => {
-      const va = a[sort.key]
-      const vb = b[sort.key]
-      const c = typeof va === "number" && typeof vb === "number" ? va - vb : String(va).localeCompare(String(vb))
-      return sort.dir === "asc" ? c : -c
-    })
-  }
+  }))
 
   return (
-    <PageShell crumbs={[{ label: "Queue View" }]}>
-      <h1 className="text-lg font-semibold">Queue View</h1>
+    <>
+      <PageHeader title="Queues" />
       <ReportDatePicker />
-
-      <div className="flex flex-col gap-3">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-sm font-semibold">Detection Queues</h2>
-          <div className="flex items-center gap-2">
-            <FilterBuilder fields={FIELDS} rules={rules} onChange={setRules} />
-            <InputGroup className="h-8 w-full sm:w-[300px]">
-              <InputGroupAddon>
-                <Search />
-              </InputGroupAddon>
-              <InputGroupInput placeholder="Search Detection Queue" value={query} onChange={(e) => setQuery(e.target.value)} />
-            </InputGroup>
-          </div>
-        </div>
-
-        <div className="surface overflow-hidden">
-          <Table className="min-w-[1210px]">
-            <TableHeader className="bg-muted">
-              <TableRow className="hover:bg-muted">
-                {COLS.map((c) => (
-                  <TableHead key={c.key} className={cn(gridHead, c.right && "text-right", c.width)}>
-                    <SortHeader
-                      label={c.label}
-                      dir={sort?.key === c.key ? sort.dir : null}
-                      onClick={() =>
-                        setSort((s) =>
-                          s?.key !== c.key ? { key: c.key, dir: "asc" } : s.dir === "asc" ? { key: c.key, dir: "desc" } : null
-                        )
-                      }
-                    />
-                  </TableHead>
-                ))}
-                {/* Pinned to the right, so the actions stay in view while the counts scroll under them. */}
-                <TableHead className={cn(gridHead, "bg-muted sticky right-0 z-20 w-[210px] after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:w-px after:bg-border")}>Actions</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {data.map((q, i) => (
-                <TableRow key={q.id} className={cn(gridRow(i, "h-11"), "hover:bg-zinc-100 has-aria-expanded:bg-zinc-100", i % 2 === 0 && "bg-card")}>
-                  <TableCell className={gridCell}>
-                    <QueueLink queueId={q.id} />
-                  </TableCell>
-                  <TableCell className={cn(gridCell, "text-right tabular-nums")}>{q.total}</TableCell>
-                  <CountCell count={q.unworked} />
-                  <CountCell count={q.wip} />
-                  <CountCell count={q.worked} />
-                  <TableCell className={cn(gridCell, "text-right tabular-nums")}>{q.pctWorked}%</TableCell>
-                  <TableCell className={cn(gridCell, "text-right tabular-nums")}>{formatCurrency(q.netAmount)}</TableCell>
-                  <TableCell className={cn(gridCell, "sticky right-0 z-10 bg-inherit after:pointer-events-none after:absolute after:inset-y-0 after:left-0 after:w-px after:bg-border")}>
-                    <QueueActions queueId={q.id} queueName={q.name} />
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-          {/* Outside the table, so it centers in the visible grid rather than across its full scroll width. */}
-          {data.length === 0 && (
-            <div className="text-muted-foreground flex h-20 items-center justify-center text-sm">
-              {emptyMessage("queues", { filtered: rules.some(isComplete), searched: !!query.trim(), loaded: QUEUES.length > 0 })}
-            </div>
-          )}
-        </div>
-      </div>
-    </PageShell>
+      <DataTable
+        columns={columns}
+        data={data}
+        noun={["queue", "queues"]}
+        search={{ placeholder: "Search queues", column: "name" }}
+        filters={{ fields: filterFields }}
+      />
+    </>
   )
 }

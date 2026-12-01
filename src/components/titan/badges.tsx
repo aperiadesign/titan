@@ -1,6 +1,6 @@
-import { ArrowDown, ArrowUp, ArrowUpDown, Check, Loader } from "lucide-react"
+import { Check, Loader } from "lucide-react"
 
-import { Badge } from "@/components/ui/badge"
+import { Badge } from "aperia-ds5"
 import { cn } from "@/lib/utils"
 import { BAND_LEVEL, mcBand, type McBand, type WorkStatus } from "@/lib/data"
 
@@ -46,9 +46,10 @@ export function McBandBadge({ score, className }: { score: number; className?: s
 export const STATUS_LABEL: Record<WorkStatus, string> = { unworked: "Unworked", wip: "WIP", worked: "Worked" }
 
 export const STATUS_BG: Record<WorkStatus, string> = {
-  unworked: "bg-status-unworked hover:bg-status-unworked/90",
-  wip: "bg-status-wip hover:bg-status-wip/90",
-  worked: "bg-status-worked hover:bg-status-worked/90",
+  // Hover darkens rather than fades, so the white text keeps its contrast.
+  unworked: "bg-status-unworked hover:brightness-90",
+  wip: "bg-status-wip hover:brightness-90",
+  worked: "bg-status-worked hover:brightness-90",
 }
 
 export function StatusIcon({ status, className }: { status: WorkStatus; className?: string }) {
@@ -57,13 +58,11 @@ export function StatusIcon({ status, className }: { status: WorkStatus; classNam
   return null
 }
 
-export function StatusBadge({ status }: { status: WorkStatus }) {
-  return (
-    <Badge className={cn("gap-1 rounded-full text-white", STATUS_BG[status])}>
-      <StatusIcon status={status} className="size-3" />
-      {STATUS_LABEL[status]}
-    </Badge>
-  )
+/** Each work status's badge classes: the solid status fill with white text, the same color as its Disposition button. */
+export const STATUS_BADGE: Record<WorkStatus, string> = {
+  unworked: "gap-1 bg-status-unworked text-white",
+  wip: "gap-1 bg-status-wip text-white",
+  worked: "gap-1 bg-status-worked text-white",
 }
 
 export function ResultBadge({ violated, labels = ["Violated", "Not violated"] }: { violated: boolean; labels?: [string, string] }) {
@@ -81,40 +80,10 @@ export function CountBadge({ count, active }: { count: number; active?: boolean 
     <span
       className={cn(
         "inline-flex h-5 min-w-5 items-center justify-center rounded-full px-1 text-xs font-medium tabular-nums",
-        active ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-surface"
+        active ? "bg-primary text-primary-foreground" : "bg-card text-foreground shadow-sm ring-[0.5px] ring-border"
       )}
     >
       {count}
     </span>
-  )
-}
-
-export type SortDir = "asc" | "desc" | null
-
-export function SortHeader({
-  label,
-  dir,
-  onClick,
-  align = "left",
-}: {
-  label: string
-  dir: SortDir
-  onClick: () => void
-  align?: "left" | "right"
-}) {
-  const Icon = dir === "asc" ? ArrowUp : dir === "desc" ? ArrowDown : ArrowUpDown
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={cn(
-        "-mx-1 inline-flex items-center gap-1 rounded px-1 py-0.5 font-medium whitespace-nowrap hover:bg-accent",
-        align === "right" && "flex-row"
-      )}
-      aria-label={`Sort by ${label}`}
-    >
-      {label}
-      <Icon className="size-3.5" />
-    </button>
   )
 }

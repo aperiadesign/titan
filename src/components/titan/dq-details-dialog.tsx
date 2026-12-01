@@ -3,7 +3,9 @@
 import * as React from "react"
 import Link from "next/link"
 
-import { Button } from "@/components/ui/button"
+import { Badge, Button } from "aperia-ds5"
+import { Card, CardHeader } from "aperia-ds5"
+import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import {
   Dialog,
   DialogClose,
@@ -12,31 +14,16 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/components/ui/dialog"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { cn } from "@/lib/utils"
-import {
-  PARAMETERS,
-  alertsForMerchant,
-  getMerchant,
-  getQueue,
-  lastAlertedFor,
-  merchantAlertHistoryFor,
-  merchantCyclesFor,
-  violatedParamsFor,
-  type Merchant,
-  type ViolatedParam,
-} from "@/lib/data"
+} from "aperia-ds5"
+import { Table, TableBody, TableCell, TableHeader, TableRow } from "aperia-ds5"
+import { RecordLink } from "aperia-ds5/data-table"
+import type { SortField } from "aperia-ds5/list"
+import { PARAMETERS, REPORT_DATE, alertsForMerchant, getMerchant, violatedParamsFor, vwParamsFor, type Merchant, type ViolatedParam, type VwParam } from "@/lib/data"
 import { useTitan } from "@/lib/store"
-import { useSort } from "@/lib/use-sort"
-import { EmptyRow } from "@/components/titan/empty-row"
-import { emptyMessage } from "@/lib/empty-message"
-import { SortHeader, StatusBadge } from "./badges"
-import { gridCell, gridHead, gridRow } from "./grid"
-import { QueueLink, linkClass } from "./links"
+import { NoRows } from "./alert-activity"
+import { STATUS_BADGE, STATUS_LABEL, StatusIcon } from "./badges"
+import { useHeadingSort } from "./heading-sort"
+import { QueueLink } from "./links"
 
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -47,257 +34,140 @@ function Field({ label, children }: { label: string; children: React.ReactNode }
   )
 }
 
-function SubTable({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="overflow-hidden rounded-lg bg-card shadow-surface">
-      <Table>{children}</Table>
-    </div>
-  )
-}
+const VIOLATED_SORT: SortField<ViolatedParam>[] = [
+  { value: "parameter", label: "MC Signal", read: (r) => r.code },
+  { value: "configuration", label: "Configuration", read: (r) => r.configured },
+  { value: "actual", label: "Actual", read: (r) => r.actual },
+  { value: "next", label: "Next Re-Alert", read: (r) => r.nextReAlert ?? "" },
+]
 
-/** "+N" beside the first queue: every queue that detected the parameter, each with its own configuration. */
-function OtherQueues({ param, onNavigate }: { param: ViolatedParam; onNavigate: () => void }) {
-  const others = param.queues.length - 1
-  if (others <= 0) return null
+/** The parameters this detection queue alerted on, each with the queue's configuration for it. */
+function ViolatedParameters({ merchant, queueId }: { merchant: Merchant; queueId: string }) {
+  const all = React.useMemo(() => violatedParamsFor(merchant, queueId), [merchant, queueId])
+  const { sorted: rows, head } = useHeadingSort(all, VIOLATED_SORT)
+  if (rows.length === 0) return <NoRows title="No MC Signals" />
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <button
-          type="button"
-          className="bg-card shadow-surface hover:bg-accent inline-flex h-5 shrink-0 items-center rounded-full px-1.5 text-xs font-medium"
-          aria-label={`${others} more detection queues for ${param.code}`}
-        >
-          +{others}
-        </button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-[380px] p-2.5">
-        <div className="text-sm font-medium">
-          {param.code} · {PARAMETERS[param.code].name}
-        </div>
-        <ul className="mt-2 flex flex-col">
-          {param.queues.map((q, i) => (
-            <li key={q.queueId} className={cn("py-2", i > 0 && "inset-shadow-edge-t")}>
-              <QueueLink queueId={q.queueId} className="text-sm" onClick={onNavigate} />
-              <div className="text-muted-foreground text-xs">{q.configured}</div>
-            </li>
-          ))}
-        </ul>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-function ViolatedParameters({ merchant, onNavigate }: { merchant: Merchant; onNavigate: () => void }) {
-  const { sorted, toggle, dirOf } = useSort(violatedParamsFor(merchant), {
-    parameter: (r) => r.code,
-    queue: (r) => getQueue(r.queues[0].queueId)?.name ?? "",
-    actual: (r) => r.actual,
-    next: (r) => r.nextReAlert ?? "",
-  })
-  const head = (key: Parameters<typeof toggle>[0], label: string) => (
-    <TableHead className={gridHead}>
-      <SortHeader label={label} dir={dirOf(key)} onClick={() => toggle(key)} />
-    </TableHead>
-  )
-  return (
-    <SubTable>
-      <TableHeader className="bg-muted">
-        <TableRow className="hover:bg-muted">
-          {head("parameter", "Parameter")}
-          {head("queue", "Detection Queue/Configured")}
-          {head("actual", "Actual")}
-          {head("next", "Next Re-Alert")}
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {head("parameter")}
+          {head("configuration")}
+          {head("actual")}
+          {head("next")}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {sorted.length === 0 && <EmptyRow colSpan={4}>{emptyMessage("data")}</EmptyRow>}
-        {sorted.map((r, i) => (
-          <TableRow key={r.code} className={gridRow(i)}>
-            <TableCell className={gridCell}>
+        {rows.map((r) => (
+          <TableRow key={r.code}>
+            <TableCell>
               <div>{r.code}</div>
               <div className="text-muted-foreground text-xs">{PARAMETERS[r.code].name}</div>
             </TableCell>
-            <TableCell className={gridCell}>
-              <div className="flex items-center gap-1">
-                <QueueLink queueId={r.queues[0].queueId} onClick={onNavigate} />
-                <OtherQueues param={r} onNavigate={onNavigate} />
-              </div>
-              <div className="text-muted-foreground text-xs">{r.queues[0].configured}</div>
-            </TableCell>
-            <TableCell className={gridCell}>{r.actual}</TableCell>
-            <TableCell className={gridCell}>{r.nextReAlert ?? "—"}</TableCell>
+            <TableCell>{r.configured}</TableCell>
+            <TableCell>{r.actual}</TableCell>
+            <TableCell>{r.nextReAlert ?? <span className="text-muted-foreground">—</span>}</TableCell>
           </TableRow>
         ))}
       </TableBody>
-    </SubTable>
+    </Table>
   )
 }
 
-function TodaysCycles({ merchant, onNavigate }: { merchant: Merchant; onNavigate: () => void }) {
-  const { sorted, toggle, dirOf } = useSort(merchantCyclesFor(merchant), {
-    time: (r) => r.cycle,
-    cycle: (r) => r.cycle,
-    queue: (r) => getQueue(r.queueId)?.name ?? "",
-    violated: (r) => r.violated.join(","),
-    score: (r) => r.score,
-  })
+const VW_SORT: SortField<VwParam>[] = [
+  { value: "parameter", label: "Parameter", read: (r) => r.code },
+  { value: "configuration", label: "Configuration", read: (r) => r.configured },
+  { value: "actual", label: "Actual", read: (r) => r.actual },
+]
+
+/** The VisionWeb parameters that alerted on the merchant, beside the queue's MC Signals. */
+function VisionWebParameters({ mid }: { mid: string }) {
+  const all = React.useMemo(() => vwParamsFor(mid), [mid])
+  const { sorted: rows, head } = useHeadingSort(all, VW_SORT)
+  if (rows.length === 0) return <NoRows title="No VW Parameters" />
   return (
-    <SubTable>
-      <TableHeader className="bg-muted">
-        <TableRow className="hover:bg-muted">
-          <TableHead className={gridHead}>
-            <SortHeader label="Time" dir={dirOf("time")} onClick={() => toggle("time")} />
-          </TableHead>
-          <TableHead className={gridHead}>
-            <SortHeader label="MC File Cycle" dir={dirOf("cycle")} onClick={() => toggle("cycle")} />
-          </TableHead>
-          <TableHead className={gridHead}>
-            <SortHeader label="Detection Queue" dir={dirOf("queue")} onClick={() => toggle("queue")} />
-          </TableHead>
-          <TableHead className={gridHead}>
-            <SortHeader label="Violated Parameters" dir={dirOf("violated")} onClick={() => toggle("violated")} />
-          </TableHead>
-          <TableHead className={cn(gridHead, "text-right")}>
-            <SortHeader label="MC Score" dir={dirOf("score")} onClick={() => toggle("score")} />
-          </TableHead>
+    <Table>
+      <TableHeader>
+        <TableRow>
+          {head("parameter")}
+          {head("configuration")}
+          {head("actual")}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {sorted.length === 0 && <EmptyRow colSpan={5}>{emptyMessage("data")}</EmptyRow>}
-        {sorted.map((c, i) => (
-          <TableRow key={`${c.cycle}-${c.queueId}`} className={gridRow(i)}>
-            <TableCell className={gridCell}>{c.time}</TableCell>
-            <TableCell className={gridCell}>{c.cycle}</TableCell>
-            <TableCell className={gridCell}>
-              <QueueLink queueId={c.queueId} onClick={onNavigate} />
+        {rows.map((r) => (
+          <TableRow key={r.code}>
+            <TableCell>
+              <div>{r.code}</div>
+              <div className="text-muted-foreground text-xs">{r.name}</div>
             </TableCell>
-            <TableCell className={gridCell}>{c.violated.join(", ")}</TableCell>
-            <TableCell className={cn(gridCell, "text-right tabular-nums")}>{c.score}</TableCell>
+            <TableCell>{r.configured}</TableCell>
+            <TableCell>{r.actual}</TableCell>
           </TableRow>
         ))}
       </TableBody>
-    </SubTable>
+    </Table>
   )
 }
 
-const RANGES = { "90": "Last 90 days", "180": "Last 180 days", "365": "Last 12 months" } as const
-
-function AlertHistory({ merchant, onNavigate }: { merchant: Merchant; onNavigate: () => void }) {
-  const { statuses } = useTitan()
-  const [range, setRange] = React.useState<keyof typeof RANGES>("90")
-  const alerts = alertsForMerchant(merchant.mid)
-  const all = merchantAlertHistoryFor(merchant, (queueId) => statuses[alerts.find((a) => a.queueId === queueId)!.id].status)
-  const rows = all.filter((r) => r.daysAgo <= Number(range))
-  const { sorted, toggle, dirOf } = useSort(rows, {
-    date: (r) => -r.daysAgo,
-    queue: (r) => getQueue(r.queueId)?.name ?? "",
-    kind: (r) => r.kind,
-    params: (r) => r.params.join(","),
-    status: (r) => r.status,
-  })
-  const head = (key: Parameters<typeof toggle>[0], label: string) => (
-    <TableHead className={gridHead}>
-      <SortHeader label={label} dir={dirOf(key)} onClick={() => toggle(key)} />
-    </TableHead>
-  )
+/** Why the merchant alerted, in one card: the queue's MC Signals and VisionWeb's parameters as two tabs at its head, the
+ *  chosen tab's table straight in the card. */
+function WhyCard({ merchant, queueId }: { merchant: Merchant; queueId: string }) {
+  const [tab, setTab] = React.useState<"mc" | "vw">("mc")
   return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between">
-        <h3 className="text-sm font-semibold">Alert History</h3>
-        <Select value={range} onValueChange={(v) => setRange(v as keyof typeof RANGES)}>
-          <SelectTrigger size="sm" className="w-[150px]">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {Object.entries(RANGES).map(([k, v]) => (
-              <SelectItem key={k} value={k}>
-                {v}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <SubTable>
-        <TableHeader className="bg-muted">
-          <TableRow className="hover:bg-muted">
-            {head("date", "Date and Time")}
-            {head("queue", "Detection Queue")}
-            {head("kind", "Alert/Re-Alert")}
-            {head("params", "Parameter")}
-            {head("status", "Disposition")}
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {sorted.length === 0 && <EmptyRow colSpan={5}>{emptyMessage("data", { filtered: all.length > 0 })}</EmptyRow>}
-          {sorted.map((r, i) => (
-            <TableRow key={`${r.dateTime}-${r.queueId}-${r.params.join()}`} className={gridRow(i)}>
-              <TableCell className={gridCell}>{r.dateTime}</TableCell>
-              <TableCell className={gridCell}>
-                <QueueLink queueId={r.queueId} onClick={onNavigate} />
-              </TableCell>
-              <TableCell className={gridCell}>{r.kind}</TableCell>
-              <TableCell className={gridCell}>{r.params[0]}</TableCell>
-              <TableCell className={gridCell}>
-                <StatusBadge status={r.status} />
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </SubTable>
-    </div>
+    <Card>
+      <CardHeader>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "mc" | "vw")}>
+          <TabsList>
+            <TabsTrigger value="mc">MC Signals</TabsTrigger>
+            <TabsTrigger value="vw">VW Parameters</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </CardHeader>
+      {tab === "mc" ? <ViolatedParameters merchant={merchant} queueId={queueId} /> : <VisionWebParameters mid={merchant.mid} />}
+    </Card>
   )
 }
 
-/** Merchant-level DQ Details: every violated parameter across every detection queue that alerted on the merchant. */
+/** DQ Details for one merchant in one detection queue: why the queue alerted, parameter by parameter. */
 export function DqDetailsDialog() {
-  const { dqMid, dqTab, closeDqDetails, merchantStatus } = useTitan()
+  const { dqMid, dqQueueId, closeDqDetails, statuses } = useTitan()
   const merchant = dqMid ? getMerchant(dqMid) : undefined
+  const alert = merchant && dqQueueId ? alertsForMerchant(merchant.mid).find((a) => a.queueId === dqQueueId) : undefined
+  const workStatus = alert ? statuses[alert.id].status : "unworked"
 
   return (
-    <Dialog open={!!merchant} onOpenChange={(o) => !o && closeDqDetails()}>
-      {merchant && (
-        <DialogContent className="max-h-[92svh] gap-0 overflow-hidden p-0 sm:max-w-[960px]">
-          <DialogHeader className="px-4 pt-4 pb-3">
-            <DialogTitle className="text-base font-medium">DQ Details</DialogTitle>
-            <DialogDescription className="sr-only">Violated parameters in every detection queue for {merchant.name}</DialogDescription>
+    <Dialog open={!!merchant && !!alert} onOpenChange={(o) => !o && closeDqDetails()}>
+      {merchant && alert && (
+        <DialogContent size="xl">
+          <DialogHeader>
+            <DialogTitle>DQ Details</DialogTitle>
+            <DialogDescription className="sr-only">MC signals for {merchant.name} in this queue</DialogDescription>
           </DialogHeader>
 
-          <div className="flex max-h-[calc(92svh-8rem)] flex-col gap-4 overflow-y-auto px-4 pb-4">
-            <div className="bg-muted grid gap-4 rounded-lg p-4 sm:grid-cols-3">
-              <Field label="Merchant Name">
-                <Link href={`/merchants/${merchant.mid}`} className={linkClass} onClick={closeDqDetails}>
+          <div className="bg-muted grid gap-4 rounded-lg p-4 sm:grid-cols-3">
+            <Field label="Merchant Name">
+              <RecordLink asChild>
+                <Link href={`/merchants/${merchant.mid}`} onClick={closeDqDetails}>
                   {merchant.name}
                 </Link>
-              </Field>
-              <Field label="MID">{merchant.mid}</Field>
-              <Field label="Work Status">
-                <StatusBadge status={merchantStatus(merchant.mid)} />
-              </Field>
-              <Field label="Last Alerted">{lastAlertedFor(merchant.mid)}</Field>
-              <Field label="Queues Alerted">{alertsForMerchant(merchant.mid).length}</Field>
-            </div>
-
-            <section className="flex flex-col gap-3">
-              <h3 className="text-sm font-semibold">Violated Parameters</h3>
-              <ViolatedParameters merchant={merchant} onNavigate={closeDqDetails} />
-            </section>
-
-            <Tabs key={`${dqMid}-${dqTab}`} defaultValue={dqTab} className="gap-3">
-              <TabsList>
-                <TabsTrigger value="cycles">Today&apos;s Cycles</TabsTrigger>
-                <TabsTrigger value="history">Alert History</TabsTrigger>
-              </TabsList>
-              <TabsContent value="cycles" className="flex flex-col gap-3">
-                <h3 className="text-sm font-semibold">Today&apos;s Cycles</h3>
-                <TodaysCycles merchant={merchant} onNavigate={closeDqDetails} />
-              </TabsContent>
-              <TabsContent value="history">
-                <AlertHistory merchant={merchant} onNavigate={closeDqDetails} />
-              </TabsContent>
-            </Tabs>
+              </RecordLink>
+            </Field>
+            <Field label="MID">{merchant.mid}</Field>
+            <Field label="Queue">
+              <QueueLink queueId={alert.queueId} onClick={closeDqDetails} />
+            </Field>
+            <Field label="Work Status">
+              <Badge className={STATUS_BADGE[workStatus]}>
+                <StatusIcon status={workStatus} />
+                {STATUS_LABEL[workStatus]}
+              </Badge>
+            </Field>
+            <Field label="Last Alerted">{`${REPORT_DATE} ${alert.time}`}</Field>
           </div>
 
-          <DialogFooter className="inset-shadow-edge-t p-4">
+          <WhyCard key={`${merchant.mid}-${alert.queueId}`} merchant={merchant} queueId={alert.queueId} />
+
+          <DialogFooter>
             <DialogClose asChild>
               <Button variant="outline">Close</Button>
             </DialogClose>
