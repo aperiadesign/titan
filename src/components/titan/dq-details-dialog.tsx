@@ -100,10 +100,12 @@ function ChecksTable({ parameters, reAlerts }: { parameters: DqParameter[]; reAl
  * Mastercard queue's lists Mastercard's, and a VisionWeb queue's VisionWeb's, read only.
  */
 export function DqDetailsDialog() {
-  const { dqMid, dqQueueId, closeDqDetails } = useTitan()
+  const { dqMid, dqQueueId, dqView, closeDqDetails } = useTitan()
   const merchant = dqMid ? getMerchant(dqMid) : undefined
   const alert = merchant && dqQueueId ? allAlertsForMerchant(merchant.mid).find((a) => a.queueId === dqQueueId) : undefined
   const queue = alert ? getQueue(alert.queueId) : undefined
+  // Opened from one cycle or one past alert: only its parameters, with its own time and kind.
+  const only = (list: DqParameter[]) => (dqView?.codes ? list.filter((p) => dqView.codes!.includes(p.code)) : list)
   // Opening focuses Close, not the dialog's first control: that is a parameter's help mark, whose tooltip would open on
   // its own and cover the table.
   const closeRef = React.useRef<HTMLButtonElement>(null)
@@ -124,16 +126,16 @@ export function DqDetailsDialog() {
               {queue.name}
             </DialogTitle>
             <DialogDescription>
-              {merchant.name} · {alertKind(alert)} · {REPORT_DATE} {alert.time}
+              {merchant.name} · {dqView?.kind ?? alertKind(alert)} · {dqView?.when ?? `${REPORT_DATE} ${alert.time}`}
             </DialogDescription>
           </DialogHeader>
 
           {/* Card: no header, as the dialog's title names the group. */}
           <Card className="gap-0 py-0" key={`${merchant.mid}-${alert.queueId}`}>
             {alert.vwViolated ? (
-              <ChecksTable parameters={vwDqParameters(alert)} reAlerts="visionweb" />
+              <ChecksTable parameters={only(vwDqParameters(alert))} reAlerts="visionweb" />
             ) : (
-              <ChecksTable parameters={mcDqParameters(merchant, alert)} reAlerts="next" />
+              <ChecksTable parameters={only(mcDqParameters(merchant, alert))} reAlerts="next" />
             )}
           </Card>
 

@@ -33,7 +33,7 @@ import {
 } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { STATUS_BADGE, STATUS_LABEL, StatusIcon } from "./badges"
-import { DqDetailsLink, OpenInVisionWeb, QueueLink } from "./links"
+import { DqDetailsLink, OpenInVisionWeb, ParameterLink, QueueLink } from "./links"
 import { WorkStatusBadge } from "./work-actions"
 import { Dispositions } from "./alert-grid"
 import { PersonName } from "./person"
@@ -193,18 +193,34 @@ export function AlertStatusGrid({ merchant }: { merchant: Merchant }) {
 
 type Cycle = ReturnType<typeof merchantCyclesFor>[number]
 
-const CYCLE_COLUMNS: ColumnDef<DataTableFeatures, Cycle>[] = [
+/** Today's Cycles' columns. A cycle's parameters open DQ Details on just them, as Alert Status' open the whole alert. */
+const cycleColumns = (merchant: Merchant): ColumnDef<DataTableFeatures, Cycle>[] => [
   // By the time of day, not the text: "12:06 PM" comes before "06:12 PM".
   { id: "time", accessorFn: (c) => c.time, sortFn: (x, y) => minutesOf(x.original.time) - minutesOf(y.original.time), header: "Time", meta: { cellClassName: "min-w-[110px]" } },
   { id: "queue", accessorFn: (c) => queueName(c.queueId), header: "Queue", meta: { cellClassName: "min-w-[280px]" }, cell: ({ row }) => <QueueLink queueId={row.original.queueId} /> },
   { id: "cycle", accessorFn: (c) => c.cycle, header: "MC File Cycle", meta: { cellClassName: "min-w-[150px]" } },
-  { id: "violated", accessorFn: (c) => c.violated.join(", "), header: "MC Parameters", meta: { cellClassName: "min-w-[180px]" } },
+  {
+    id: "violated",
+    accessorFn: (c) => c.violated.join(", "),
+    header: "MC Parameters",
+    meta: { cellClassName: "min-w-[180px]" },
+    cell: ({ row: { original: c } }) => (
+      <DqDetailsLink
+        mid={merchant.mid}
+        merchantName={merchant.name}
+        queueId={c.queueId}
+        codes={c.violated}
+        view={{ codes: c.violated, when: `${REPORT_DATE} ${c.time}`, kind: c.reAlerted.length === c.violated.length ? "Re-Alert" : "Alert" }}
+      />
+    ),
+  },
   { id: "score", accessorFn: (c) => c.score, header: "MC Score", meta: { align: "right", cellClassName: "min-w-[120px]" }, cell: ({ row }) => <span className="tabular-nums">{row.original.score}</span> },
 ]
 
 /** The merchant's cycles today that alerted, one row per cycle and detection queue. */
 export function TodaysCycles({ merchant }: { merchant: Merchant }) {
   const all = React.useMemo(() => merchantCyclesFor(merchant), [merchant])
+  const columns = React.useMemo(() => cycleColumns(merchant), [merchant])
   const filters = React.useMemo<FilterField<Cycle>[]>(
     () => [
       { id: "cycle", label: "MC File Cycle", type: "enum", options: choices([...new Set(all.map((c) => c.cycle))].sort()), read: (c) => c.cycle },
@@ -214,7 +230,7 @@ export function TodaysCycles({ merchant }: { merchant: Merchant }) {
     ],
     [all]
   )
-  return <AlertsGrid rows={all} columns={CYCLE_COLUMNS} filters={filters} search="Search queues or parameters" empty="No Cycles" />
+  return <AlertsGrid rows={all} columns={columns} filters={filters} search="Search queues or parameters" empty="No Cycles" />
 }
 
 export const RANGES = { "90": "Last 90 Days", "180": "Last 180 Days", "365": "Last 12 Months" } as const
@@ -258,7 +274,17 @@ export function AlertHistory({ merchant }: { merchant: Merchant }) {
       { id: "date", accessorFn: (r) => r.dateTime, sortFn: (x, y) => toDate(x.original.dateTime).getTime() - toDate(y.original.dateTime).getTime(), header: "Date and Time", meta: { cellClassName: "min-w-[190px]" } },
       { id: "queue", accessorFn: (r) => queueName(r.queueId), header: "Queue", meta: { cellClassName: "min-w-[280px]" }, cell: ({ row }) => <QueueLink queueId={row.original.queueId} /> },
       { id: "kind", accessorFn: (r) => r.kind, header: "Alert/Re-Alert", meta: { cellClassName: "min-w-[140px]" } },
-      { id: "params", accessorFn: (r) => r.params[0] ?? "", header: "Parameter", meta: { cellClassName: "min-w-[120px]" } },
+      {
+        id: "params",
+        accessorFn: (r) => r.params[0] ?? "",
+        header: "Parameter",
+        meta: { cellClassName: "min-w-[120px]" },
+        // Opens DQ Details on this one parameter, with this alert's own date and kind.
+        cell: ({ row: { original: r } }) =>
+          r.params[0] ? (
+            <ParameterLink mid={merchant.mid} merchantName={merchant.name} queueId={r.queueId} code={r.params[0]} view={{ when: r.dateTime, kind: r.kind }} />
+          ) : null,
+      },
       {
         id: "status",
         accessorFn: (r) => STATUS_LABEL[r.status],
@@ -274,7 +300,7 @@ export function AlertHistory({ merchant }: { merchant: Merchant }) {
       },
       ...(hasActions ? [actionsColumn<HistoryRow>((r) => (isVisionWeb(r) ? <OpenInVisionWeb queueId={r.queueId} /> : null))] : []),
     ],
-    [hasActions]
+    [hasActions, merchant]
   )
   const filters = React.useMemo<FilterField<HistoryRow>[]>(
     () => [

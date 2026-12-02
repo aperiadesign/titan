@@ -8,7 +8,7 @@ import { Button, Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { RecordLink } from "aperia-ds5/data-table"
 import { getQueue } from "@/lib/data"
 import { reportHref } from "@/lib/routes"
-import { useTitan } from "@/lib/store"
+import { useTitan, type DqView } from "@/lib/store"
 import { QueueSourceLogo } from "./vw-logo"
 
 export { assignmentHref, reportHref } from "@/lib/routes"
@@ -70,11 +70,14 @@ export function DqDetailsLink({
   merchantName,
   queueId,
   codes,
+  view,
 }: {
   mid: string
   merchantName: string
   queueId: string
   codes: readonly string[]
+  /** Opens DQ Details on part of the alert, such as one cycle's parameters. */
+  view?: DqView
 }) {
   const { openDqDetails } = useTitan()
   return (
@@ -82,9 +85,40 @@ export function DqDetailsLink({
       count={codes.length}
       one="Parameter"
       many="Parameters"
-      onClick={() => openDqDetails(mid, queueId)}
+      onClick={() => openDqDetails(mid, queueId, view)}
       aria-label={`${codes.join(", ")}, DQ Details for ${merchantName} in ${getQueue(queueId)?.name}`}
     />
+  )
+}
+
+/**
+ * One parameter's code, in the link look, that opens DQ Details on just that parameter, for a row that holds a single
+ * parameter (Alert History). A row with several shows them as a DqDetailsLink count instead.
+ */
+export function ParameterLink({
+  mid,
+  merchantName,
+  queueId,
+  code,
+  view,
+}: {
+  mid: string
+  merchantName: string
+  queueId: string
+  code: string
+  view?: Omit<DqView, "codes">
+}) {
+  const { openDqDetails } = useTitan()
+  return (
+    <RecordLink asChild>
+      <button
+        type="button"
+        onClick={() => openDqDetails(mid, queueId, { ...view, codes: [code] })}
+        aria-label={`${code}, DQ Details for ${merchantName} in ${getQueue(queueId)?.name}`}
+      >
+        {code}
+      </button>
+    </RecordLink>
   )
 }
 

@@ -80,14 +80,26 @@ interface TitanState {
   cases: Record<string, Case[]>
   createCase: (mid: string) => void
 
-  /** The merchant whose DQ Details dialog is open, and the tab it opens on. */
   /** The merchant and the detection queue whose DQ Details are open: the parameters that queue alerted on. */
   dqMid: string | null
   dqQueueId: string | null
-  openDqDetails: (mid: string, queueId: string) => void
+  /** Which of its parameters, and which alert, when DQ Details opens from one cycle or one past alert. */
+  dqView: DqView | null
+  openDqDetails: (mid: string, queueId: string, view?: DqView) => void
   closeDqDetails: () => void
 }
 
+
+/**
+ * DQ Details for part of a queue's alert: only these parameters, and the alert's own time and kind, such as one cycle
+ * today or one parameter in Alert History. Without it, DQ Details shows the queue's whole alert on the Report Date.
+ */
+export interface DqView {
+  codes?: readonly string[]
+  /** The alert's date and time, as the row shows it. */
+  when?: string
+  kind?: "Alert" | "Re-Alert"
+}
 
 const TitanContext = React.createContext<TitanState | null>(null)
 
@@ -140,6 +152,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
     setStatuses((prev) => ({ ...prev, ...Object.fromEntries(ALERTS.filter((a) => a.mid === mid).map((a) => [a.id, next])) }))
   const [dqMid, setDqMid] = React.useState<string | null>(null)
   const [dqQueueId, setDqQueueId] = React.useState<string | null>(null)
+  const [dqView, setDqView] = React.useState<DqView | null>(null)
 
   const value = React.useMemo<TitanState>(
     () => ({
@@ -234,13 +247,15 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
         }),
       dqMid,
       dqQueueId,
-      openDqDetails: (mid, queueId) => {
+      dqView,
+      openDqDetails: (mid, queueId, view) => {
         setDqQueueId(queueId)
+        setDqView(view ?? null)
         setDqMid(mid)
       },
       closeDqDetails: () => setDqMid(null),
     }),
-    [reportDate, statuses, viewState, notes, activity, cases, dqMid, dqQueueId]
+    [reportDate, statuses, viewState, notes, activity, cases, dqMid, dqQueueId, dqView]
   )
 
   return <TitanContext.Provider value={value}>{children}</TitanContext.Provider>
