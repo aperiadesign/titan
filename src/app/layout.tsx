@@ -12,8 +12,10 @@ import { TitanProvider } from "@/lib/store"
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] })
 
+// Each page's tab title says where users are, most specific first, so a narrow tab still shows it: "Harbor Lane Bistro
+// LLC · Alerted Merchants · Aperia Risk". Every page sets its part (scripts/page-titles.test.mjs checks).
 export const metadata: Metadata = {
-  title: "Aperia Risk",
+  title: { default: "Aperia Risk", template: "%s · Aperia Risk" },
   description: "Aperia Risk: Mastercard queues and alerted merchants. On the Ask Nanci platform.",
 }
 

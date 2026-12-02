@@ -1,4 +1,5 @@
 import Link from "next/link"
+import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { Store } from "lucide-react"
@@ -44,6 +45,12 @@ function Section({ title, table, children }: { title: string; table?: boolean; c
     </Card>
   )
   return table ? <SortSlot>{card}</SortSlot> : card
+}
+
+/** The tab title: Queue Assignment, of the queue. */
+export async function generateMetadata({ params }: { params: Promise<{ queueId: string }> }): Promise<Metadata> {
+  const { queueId } = await params
+  return { title: `Queue Assignment · ${getQueue(queueId)?.name ?? "Queue"}` }
 }
 
 /** A queue's Queue Assignment, its settings: read only, exactly what the assignment's DMN upload defines (Aperia sets
