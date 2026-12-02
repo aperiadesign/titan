@@ -5,7 +5,8 @@ import { Store } from "lucide-react"
 
 import { Badge, Button } from "aperia-ds5"
 import { PageHeader } from "aperia-ds5"
-import { Card, CardContent, CardHeader, CardTitle } from "aperia-ds5"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "aperia-ds5"
+import { SortSlot, SortSlotTarget } from "@/components/titan/heading-sort"
 import { cn } from "@/lib/utils"
 import { QUEUES, alertsForQueue, getQueue } from "@/lib/data"
 import { reportHref } from "@/lib/routes"
@@ -28,14 +29,21 @@ function Field({ label, children, className }: { label: string; children: React.
 
 /** A titled card. A table goes straight in it (`table`), so it runs to the card's edges; other content is padded. */
 function Section({ title, table, children }: { title: string; table?: boolean; children: React.ReactNode }) {
-  return (
+  const card = (
     <Card>
       <CardHeader>
         <CardTitle>{title}</CardTitle>
+        {/* A table's Sort sits in its card's header. */}
+        {table && (
+          <CardAction>
+            <SortSlotTarget />
+          </CardAction>
+        )}
       </CardHeader>
       {table ? children : <CardContent className="flex flex-col gap-2">{children}</CardContent>}
     </Card>
   )
+  return table ? <SortSlot>{card}</SortSlot> : card
 }
 
 /** A queue's Queue Assignment, its settings: read only, exactly what the assignment's DMN upload defines (Aperia sets

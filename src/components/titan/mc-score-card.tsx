@@ -90,11 +90,12 @@ export function McScoreCard({ merchant }: { merchant: Merchant }) {
   const fields = React.useMemo<SortField<(typeof measures)[number]>[]>(
     () => [
       { value: "measure", label: "Measure", read: (m) => m.label },
-      ...data.map((d, i) => ({ value: d.period, label: d.period, starts: "desc" as const, read: (m: (typeof measures)[number]) => m.values[i] })),
+      ...data.map((d, i) => ({ value: d.period, label: d.period, read: (m: (typeof measures)[number]) => m.values[i] })),
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps -- data is derived from the merchant
     [merchant]
   )
+  // A three-row grid: its headings sort it, with no Sort button; their ⇅ shows on hover, as on every grid.
   const { sorted, head } = useHeadingSort(measures, fields)
 
   return (

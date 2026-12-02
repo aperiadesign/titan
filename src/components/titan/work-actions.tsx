@@ -80,7 +80,7 @@ export function WorkLockBanner({ work, system }: { work?: WorkState; system: "Ma
  * - Worked, by anyone: a worked merchant is unlocked, so anyone can Rework Merchant, such as a manager correcting it,
  *   or its worker fixing a mistake. It locks it to you in WIP again and asks for no reason.
  * - WIP, locked to you: Unlock Merchant, which releases it to Unworked (one flow, whether it was worked before or not:
- *   a reworked merchant's dispositions go), then Disposition, the main action, last.
+ *   a reworked merchant's dispositions go), then Set Disposition, the main action, last.
  * - WIP locked to someone else: nothing. The page is view only, and its banner says who holds it.
  */
 export function WorkActions({ mid }: { mid: string }) {
@@ -90,7 +90,9 @@ export function WorkActions({ mid }: { mid: string }) {
 
   if (work.status === "unworked" || work.status === "worked")
     return (
+      // Rework is a correction, not the next step, so it steps back to Outline; Work Merchant stays the primary action.
       <Button
+        variant={work.status === "worked" ? "outline" : "default"}
         onClick={() => {
           lockMerchant(mid)
           toast.success("Merchant locked to you.")
@@ -117,7 +119,7 @@ export function WorkActions({ mid }: { mid: string }) {
   return null
 }
 
-/** Disposition: one or more dispositions, and an optional note, for the merchant you hold. Save makes it Worked. */
+/** Set Disposition: one or more dispositions, and an optional note, for the merchant you hold. Setting it makes the merchant Worked. */
 function DispositionPopover({ mid }: { mid: string }) {
   const { submitDisposition, addNote } = useTitan()
   const uid = React.useId()
@@ -138,12 +140,13 @@ function DispositionPopover({ mid }: { mid: string }) {
       }}
     >
       <PopoverTrigger asChild>
-        <Button>Disposition</Button>
+        <Button>Set Disposition</Button>
       </PopoverTrigger>
       {/* At the page's right edge, lined up with the button's end. */}
       <PopoverContent align="end" style={{ width: POPOVER_WIDTH }}>
         <PopoverHeader>
-          <PopoverTitle>Disposition</PopoverTitle>
+          {/* The list it holds, as a section heading names it; the actions are the buttons. */}
+          <PopoverTitle>Dispositions</PopoverTitle>
         </PopoverHeader>
         {/* `contents`, so the form's parts take the popover's own 12px gap (Spacing and Sizes: a popover's p-3). */}
         <form
@@ -155,7 +158,7 @@ function DispositionPopover({ mid }: { mid: string }) {
             submitDisposition(mid, dispositions)
             // An optional note goes to the merchant's Notes, with the change it was written with.
             if (noteText.trim()) addNote(mid, noteText.trim(), { change: `Changed to Worked · ${dispositions.join(", ")}` })
-            toast.success("Disposition submitted.")
+            toast.success(dispositions.length === 1 ? "Disposition saved." : "Dispositions saved.")
             setOpen(false)
           }}
         >
