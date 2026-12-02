@@ -5,7 +5,7 @@ import * as React from "react"
 import { Badge } from "aperia-ds5"
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "aperia-ds5"
 import type { SortField } from "aperia-ds5/list"
-import { useHeadingSort } from "@/components/titan/heading-sort"
+import { HeaderSort, useHeadingSort } from "@/components/titan/heading-sort"
 import type { QueueSource } from "@/lib/data"
 import { parameterName, type DqAssignment } from "@/lib/dq-assignments"
 import { ParameterHelp } from "@/components/titan/parameter-help"
@@ -43,8 +43,10 @@ const parameterSort = (source: QueueSource): SortField<Parameter>[] => [
 
 /** The assignment's filters, straight in their card, sorted from the headings. */
 export function FiltersTable({ filters }: { filters: DqAssignment["filters"] }) {
-  const { sorted, head } = useHeadingSort(filters, FILTER_SORT)
+  const { sorted, head, sortControl } = useHeadingSort(filters, FILTER_SORT)
   return (
+    <>
+    <HeaderSort>{sortControl}</HeaderSort>
     <Table>
       <TableHeader>
         <TableRow>
@@ -65,14 +67,17 @@ export function FiltersTable({ filters }: { filters: DqAssignment["filters"] }) 
         ))}
       </TableBody>
     </Table>
+    </>
   )
 }
 
 /** The assignment's parameters, straight in their card, sorted from the headings. */
 export function ParametersTable({ parameters, source }: { parameters: DqAssignment["parameters"]; source: QueueSource }) {
   const fields = React.useMemo(() => parameterSort(source), [source])
-  const { sorted, head } = useHeadingSort(parameters, fields)
+  const { sorted, head, sortControl } = useHeadingSort(parameters, fields)
   return (
+    <>
+    <HeaderSort>{sortControl}</HeaderSort>
     <Table>
       <TableHeader>
         <TableRow>
@@ -115,5 +120,6 @@ export function ParametersTable({ parameters, source }: { parameters: DqAssignme
         ))}
       </TableBody>
     </Table>
+    </>
   )
 }

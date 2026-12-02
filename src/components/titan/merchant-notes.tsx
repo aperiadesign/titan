@@ -1,17 +1,17 @@
 "use client"
 
 import * as React from "react"
-import { Ellipsis, Inbox, Pencil, Trash2 } from "lucide-react"
+import { BellRing, Ellipsis, Inbox, Pencil, Trash2 } from "lucide-react"
 
 import { Avatar, AvatarFallback, Badge, Button, Textarea, toast } from "aperia-ds5"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "aperia-ds5"
 import { initials } from "aperia-ds5/format"
 import { avatarColors } from "@/lib/avatar-colors"
-import { Card, CardContent, CardHeader, CardTitle } from "aperia-ds5"
+import { Card, CardContent, CardHeader, CardTitle, Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "aperia-ds5"
-import { CURRENT_USER, getQueue, type Note } from "@/lib/data"
+import { CURRENT_USER, getQueue, type Activity, type Note } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { QueueSourceLogo } from "./vw-logo"
 
@@ -114,56 +114,125 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
   )
 }
 
-/** The merchant's notes, newest first, in the page's side column: add a note (it is sent to VW), and read the notes
- *  written here and in VW. */
+/** One line of the Activity Log: "[Someone or System] did something.", the name in medium and the rest regular, then when,
+ *  and the queue that alerted, the dispositions set or the note added. A person shows their picture; System, a bell. */
+function ActivityItem({ entry }: { entry: Activity }) {
+  const queue = entry.queueId ? getQueue(entry.queueId) : undefined
+  return (
+    <Item>
+      {entry.actor ? (
+        <ItemMedia>
+          <Avatar colors={avatarColors(entry.actor)} label={entry.actor}>
+            <AvatarFallback>{initials(entry.actor)}</AvatarFallback>
+          </Avatar>
+        </ItemMedia>
+      ) : (
+        // The bell in a muted circle the avatar's size, so every line's title starts on one edge.
+        <ItemMedia>
+          <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
+            <BellRing className="size-4" />
+          </span>
+        </ItemMedia>
+      )}
+      <ItemContent>
+        <ItemTitle className="block font-normal">
+          <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
+          {/* A status change's "from" and "to" step back, so the two statuses read first. */}
+          {entry.change ? (
+            <>
+              {" "}
+              <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
+              <span className="text-muted-foreground">to</span> {entry.change.to}.
+            </>
+          ) : null}
+        </ItemTitle>
+        <ItemDescription>{entry.dateTime}</ItemDescription>
+        {queue && (
+          <span className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs">
+            <QueueSourceLogo queue={queue} size="small" />
+            <span className="truncate">{queue.name}</span>
+          </span>
+        )}
+        {entry.detail && <span className="text-muted-foreground line-clamp-2 text-xs break-words">{entry.detail}</span>}
+        {/* Where a person did it, as on a note; System's alerts show their queue's logo instead. */}
+        {entry.source && (
+          <Badge variant="secondary" className="mt-1">
+            {entry.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}
+          </Badge>
+        )}
+      </ItemContent>
+    </Item>
+  )
+}
+
+/** A list of items straight in the card, so they run to its edges with their text on the card's line. */
+function ItemList<T extends { id: string }>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {
+  return (
+    <ItemGroup>
+      {items.map((item, i) => (
+        <React.Fragment key={item.id}>
+          {i > 0 && <ItemSeparator />}
+          {render(item)}
+        </React.Fragment>
+      ))}
+    </ItemGroup>
+  )
+}
+
+/** The merchant's notes and Activity Log, newest first, in the page's side column, a tab each. Notes: add a note (it is
+ *  sent to VW), and read the notes written here and in VW. Activity Log: its alerts and every change to its work. */
 export function MerchantNotes({ mid }: { mid: string }) {
-  const { notes, addNote } = useTitan()
+  const { notes, activity, addNote } = useTitan()
+  const [tab, setTab] = React.useState<"notes" | "activity">("notes")
   const [draft, setDraft] = React.useState("")
   const list = notes[mid] ?? []
+  const log = activity[mid] ?? []
+
+  const empty = (title: string) => (
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant="icon">
+          <Inbox />
+        </EmptyMedia>
+        <EmptyTitle>{title}</EmptyTitle>
+      </EmptyHeader>
+    </Empty>
+  )
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Notes</CardTitle>
+        <CardTitle>Notes and Activity</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        <form
-          className="flex flex-col items-end gap-2"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!draft.trim()) return
-            addNote(mid, draft.trim())
-            toast.success("Note added.")
-            setDraft("")
-          }}
-        >
-          <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} aria-label="Add a note" />
-          <Button type="submit" disabled={!draft.trim()}>
-            Add Note
-          </Button>
-        </form>
-        {list.length === 0 && (
-          <Empty>
-            <EmptyHeader>
-              <EmptyMedia variant="icon">
-                <Inbox />
-              </EmptyMedia>
-              <EmptyTitle>No Notes</EmptyTitle>
-            </EmptyHeader>
-          </Empty>
+        <Tabs value={tab} onValueChange={(v) => setTab(v as "notes" | "activity")}>
+          <TabsList>
+            <TabsTrigger value="notes">Notes</TabsTrigger>
+            <TabsTrigger value="activity">Activity Log</TabsTrigger>
+          </TabsList>
+        </Tabs>
+        {tab === "notes" && (
+          <form
+            className="flex flex-col items-end gap-2"
+            onSubmit={(e) => {
+              e.preventDefault()
+              if (!draft.trim()) return
+              addNote(mid, draft.trim())
+              toast.success("Note added.")
+              setDraft("")
+            }}
+          >
+            <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} aria-label="Add a note" />
+            <Button type="submit" disabled={!draft.trim()}>
+              Add Note
+            </Button>
+          </form>
         )}
+        {tab === "notes" && list.length === 0 && empty("No Notes")}
+        {tab === "activity" && log.length === 0 && empty("No Activity")}
       </CardContent>
-      {list.length > 0 && (
-        // Straight in the card, so the items run to its edges with their text on the card's line.
-        <ItemGroup>
-          {list.map((n, i) => (
-            <React.Fragment key={n.id}>
-              {i > 0 && <ItemSeparator />}
-              <NoteItem mid={mid} note={n} />
-            </React.Fragment>
-          ))}
-        </ItemGroup>
-      )}
+      {tab === "notes" && list.length > 0 && <ItemList items={list} render={(n) => <NoteItem mid={mid} note={n} />} />}
+      {tab === "activity" && log.length > 0 && <ItemList items={log} render={(a) => <ActivityItem entry={a} />} />}
     </Card>
   )
 }

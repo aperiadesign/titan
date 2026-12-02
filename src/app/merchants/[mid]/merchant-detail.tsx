@@ -4,11 +4,10 @@ import * as React from "react"
 import { CircleHelp, ExternalLink } from "lucide-react"
 
 import { Avatar, AvatarFallback, Button, PageHeader } from "aperia-ds5"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "aperia-ds5"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "aperia-ds5"
+import { Card, CardContent, CardHeader, CardTitle } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { initials } from "aperia-ds5/format"
-import type { FilterField, SortField } from "aperia-ds5/list"
+import type { FilterField } from "aperia-ds5/list"
 import {
   DataTableContent,
   DataTablePagination,
@@ -19,21 +18,16 @@ import {
   type ColumnDef,
   type DataTableFeatures,
 } from "aperia-ds5/data-table"
-import { useHeadingSort } from "@/components/titan/heading-sort"
 import { WorkActions, WorkLockBanner, WorkStatusBadge } from "@/components/titan/work-actions"
-import { Dispositions } from "@/components/titan/alert-grid"
 import { McScoreCard } from "@/components/titan/mc-score-card"
 import { MerchantInfoCard } from "@/components/titan/merchant-info-card"
 import { MerchantNotes } from "@/components/titan/merchant-notes"
-import { DqDetailsLink, OpenInVisionWeb, QueueLink } from "@/components/titan/links"
-import { GridFooter, usePaging } from "@/components/titan/grid-footer"
-import { AlertHistory, NoRows, RangeSelect, TodaysCycles, type Range } from "@/components/titan/alert-activity"
+import { AlertHistory, AlertStatusGrid, TodaysCycles } from "@/components/titan/alert-activity"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { useTitan } from "@/lib/store"
-import { REPORT_DATE, alertsForMerchant, allAlertsForMerchant, MC_REASON_CODES, getMerchant, getQueue, transactionsFor, type Merchant } from "@/lib/data"
+import { alertsForMerchant, allAlertsForMerchant, MC_REASON_CODES, getMerchant, transactionsFor, type Merchant } from "@/lib/data"
 import { Amount } from "@/components/titan/numbers"
 
-type MerchantAlert = ReturnType<typeof allAlertsForMerchant>[number]
 
 /** "06:12 PM" as minutes after midnight, so times sort in the order of the day. */
 function minutesOf(time: string) {
@@ -42,7 +36,6 @@ function minutesOf(time: string) {
   return ((Number(h) % 12) + (ap.toUpperCase() === "PM" ? 12 : 0)) * 60 + Number(m)
 }
 
-const WORK_ORDER = ["unworked", "wip", "worked"]
 
 type AlertTab = "status" | "cycles" | "history"
 
@@ -53,18 +46,13 @@ type AlertTab = "status" | "cycles" | "history"
  */
 function AlertStatusCard({ merchant }: { merchant: Merchant }) {
   const [tab, setTab] = React.useState<AlertTab>("status")
-  const [range, setRange] = React.useState<Range>("90")
   return (
-    <Card>
+    // No gap of the card's own between its parts, as Transaction History: each grid's toolbar holds its own space.
+    <Card className="gap-0">
       <CardHeader>
         <CardTitle>Alerts</CardTitle>
-        {tab === "history" && (
-          <CardAction>
-            <RangeSelect value={range} onChange={setRange} />
-          </CardAction>
-        )}
       </CardHeader>
-      <CardContent>
+      <CardContent className="pt-4">
         <Tabs value={tab} onValueChange={(v) => setTab(v as AlertTab)}>
           <TabsList>
             <TabsTrigger value="status">Alert Status</TabsTrigger>
@@ -73,93 +61,9 @@ function AlertStatusCard({ merchant }: { merchant: Merchant }) {
           </TabsList>
         </Tabs>
       </CardContent>
-      {tab === "status" ? <AlertStatusTable merchant={merchant} /> : tab === "cycles" ? <TodaysCycles merchant={merchant} /> : <AlertHistory merchant={merchant} range={range} />}
+      {tab === "status" ? <AlertStatusGrid merchant={merchant} /> : tab === "cycles" ? <TodaysCycles merchant={merchant} /> : <AlertHistory merchant={merchant} />}
     </Card>
   )
-}
-
-/**
- * The merchant's alert in each detection queue, Mastercard's and VisionWeb's, with its disposition and what it violated.
- * A VisionWeb queue's alert is worked in VisionWeb: its status shows, and only VisionWeb changes it.
- */
-function AlertStatusTable({ merchant }: { merchant: Merchant }) {
-  const { statuses } = useTitan()
-  const all = React.useMemo(() => allAlertsForMerchant(merchant.mid), [merchant.mid])
-  // Each alert's work, read only: a Mastercard alert's is the merchant's work here, a VisionWeb alert's is VisionWeb's.
-  const workOf = React.useCallback((a: MerchantAlert) => a.vwStatus ?? statuses[a.id], [statuses])
-  const fields = React.useMemo<SortField<MerchantAlert>[]>(
-    () => [
-      { value: "status", label: "Work Status", read: (a) => WORK_ORDER.indexOf(workOf(a).status) },
-      { value: "disposition", label: "Disposition", read: (a) => workOf(a).dispositions?.join(", ") ?? "" },
-      { value: "assignee", label: "Last Updated By", read: (a) => workOf(a).assignee ?? "" },
-      { value: "report", label: "Report Date", read: () => REPORT_DATE },
-      { value: "alerted", label: "Last Alerted", read: (a) => minutesOf(a.time) },
-      { value: "queue", label: "Queue", read: (a) => getQueue(a.queueId)?.name ?? "" },
-      { value: "violated", label: "Parameters", read: (a) => (a.vwViolated ?? a.violated).join(",") },
-    ],
-    [workOf]
-  )
-  const { sorted, head } = useHeadingSort(all, fields)
-  const { rows: alerts, pager } = usePaging(sorted)
-  // The actions column only when a row has an action (a VisionWeb alert's Open in VisionWeb): a merchant only Mastercard
-  // queues alerted on has none, and an empty pinned column would only clip the columns before it.
-  const hasActions = all.some((a) => a.vwViolated)
-  return sorted.length === 0 ? (
-        <NoRows title="No Alerts" />
-      ) : (
-        <div className="flex flex-col">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              {head("status", "w-[130px]")}
-              {head("disposition", "w-[190px]")}
-              {head("assignee", "w-[160px]")}
-              {head("report", "w-[140px]")}
-              {head("alerted", "w-[220px]")}
-              {head("queue")}
-              {head("violated", "w-[200px]")}
-              {/* The row's action, kept at the right edge (Data Table: a row's actions). */}
-              {hasActions && (
-                <TableHead pinned="end">
-                  <span className="sr-only">Actions</span>
-                </TableHead>
-              )}
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {alerts.map((a) => (
-              <TableRow key={a.id}>
-                <TableCell>
-                  {/* WIP held by someone else, in either system, shows a lock on the badge. */}
-                  <WorkStatusBadge work={workOf(a)} />
-                </TableCell>
-                <TableCell>
-                  <Dispositions list={workOf(a).dispositions} label={getQueue(a.queueId)?.name ?? merchant.name} />
-                </TableCell>
-                <TableCell>{workOf(a).assignee ?? <span className="text-muted-foreground">—</span>}</TableCell>
-                <TableCell>{REPORT_DATE}</TableCell>
-                <TableCell>{`${REPORT_DATE} ${a.time}`}</TableCell>
-                <TableCell>
-                  <QueueLink queueId={a.queueId} />
-                </TableCell>
-                <TableCell>
-                  {/* The queue's parameters open its DQ Details: VisionWeb's read only, Mastercard's with Next Re-Alert. */}
-                  <DqDetailsLink mid={merchant.mid} merchantName={merchant.name} queueId={a.queueId} codes={a.vwViolated ?? a.violated} />
-                </TableCell>
-                {hasActions && (
-                  <TableCell pinned="end" className="text-right">
-                    {/* A VisionWeb alert is worked in VisionWeb: its row opens it there, as its queue's page does. A
-                        Mastercard alert is worked right here, in Disposition. */}
-                    {a.vwViolated && <OpenInVisionWeb queueId={a.queueId} />}
-                  </TableCell>
-                )}
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-        <GridFooter {...pager} />
-        </div>
-      )
 }
 
 /** Descriptions come from source data; always show them with a capital first letter. */

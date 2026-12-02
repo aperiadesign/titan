@@ -28,11 +28,11 @@ import { Avatar, AvatarFallback } from "aperia-ds5"
 import { initials } from "aperia-ds5/format"
 import { avatarColors } from "@/lib/avatar-colors"
 
-/** The Aperia Risk logo with "available on Ask Nanci" under it, one 146×32 artwork from the Figma logo component
+/** The Aperia Risk logo with "on the Ask Nanci platform" under it, one 146×32 artwork from the Figma logo component
  *  (Logo-AperiaRisk, Type=Risk W), level with the sidebar trigger beside it. */
 function AppLogo() {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/brand/aperia-risk.svg" alt="Aperia Risk, available on Ask Nanci" className="h-8 w-auto" />
+  return <img src="/brand/aperia-risk.svg" alt="Aperia Risk on the Ask Nanci platform" className="h-8 w-auto" />
 }
 
 const NAV = [

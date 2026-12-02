@@ -3,6 +3,8 @@ import { VW_PARAMETER_LIST } from "./vw-parameters"
 // Mock data for the Titan Foresight prototype (Report Date 10/28/2026).
 
 export type WorkStatus = "unworked" | "wip" | "worked"
+/** The order work statuses sort in, everywhere: Unworked, then WIP, then Worked. */
+export const WORK_ORDER: WorkStatus[] = ["unworked", "wip", "worked"]
 
 /**
  * Where a merchant's work stands, as three facts users read apart: its Work Status; its Dispositions, once Worked (one or
@@ -1026,6 +1028,84 @@ export const INITIAL_NOTES: Record<string, Note[]> = {
   "492001902245": [
     { id: "n3", author: "Marcus Lee", dateTime: "10/28/2026 12:31 PM", body: "Locked for review. Pulling chargeback ratio for the last 60 days.", source: "Titan" },
   ],
+}
+
+/**
+ * One line of a merchant's Activity Log, newest first, read as "[Someone or System] did something.": a queue alerting it
+ * (System), or someone changing its work (Work Merchant or Rework Merchant to WIP, Unlock Merchant to Unworked, Set
+ * Disposition to Worked) or adding, editing or deleting a note, here or in VisionWeb. Set Disposition with a note makes
+ * two lines.
+ */
+export interface Activity {
+  id: string
+  dateTime: string
+  /** Who did it; none for a queue's alert, which shows as System. */
+  actor?: string
+  /** What they did, as the rest of the sentence: "added note." or, for a Work Status change, "changed Work Status". */
+  action: string
+  /** A Work Status change: the old status and the new, ending the sentence "… from WIP to Worked." */
+  change?: { from: string; to: string }
+  /** Under it: the dispositions set, or the note added. */
+  detail?: string
+  /** The queue that alerted. */
+  queueId?: string
+  /** Where a person did it, Aperia Risk ("Titan") or VisionWeb, as a note shows; none for System. */
+  source?: "Titan" | "VisionWeb"
+}
+
+const STATUS_WORD: Record<WorkStatus, string> = { unworked: "Unworked", wip: "WIP", worked: "Worked" }
+
+/** A Work Status change as the Activity Log says it, by the field's on-screen name and from the old status to the new:
+ *  "changed Work Status from WIP to Worked." */
+export function statusChange(from: WorkStatus, to: WorkStatus) {
+  return { action: "changed Work Status", change: { from: STATUS_WORD[from], to: STATUS_WORD[to] } }
+}
+
+/** Minutes of the day back to a time, such as 1110 to "06:30 PM". */
+function timeOfMinutes(m: number) {
+  const h = Math.floor(m / 60) % 24
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${pad(h % 12 || 12)}:${pad(m % 60)} ${h < 12 ? "AM" : "PM"}`
+}
+
+/** A "MM/DD/YYYY hh:mm AM" date and time as a number that sorts in time order. */
+function sortKeyOf(dateTime: string) {
+  const [date, time, half] = dateTime.split(" ")
+  const [mm, dd, yyyy] = date.split("/").map(Number)
+  return (yyyy * 10000 + mm * 100 + dd) * 1440 + minutesOf(`${time} ${half}`)
+}
+
+/** The demo's opening Activity Log: each queue's alert today, the work that stands when the page opens (done after the
+ *  alerts it covers; where the data gives no time, a few minutes after the last of them), here and in VisionWeb, and
+ *  each note added. */
+export function initialActivity(): Record<string, Activity[]> {
+  return Object.fromEntries(
+    MERCHANTS.map((m) => {
+      const alerts = allAlertsForMerchant(m.mid)
+      const entries: Activity[] = alerts.map((a) => ({
+        id: `al-${a.id}`,
+        dateTime: `${REPORT_DATE} ${a.time}`,
+        action: a.kind === "Re-Alert" ? "re-alerted merchant." : "alerted merchant.",
+        queueId: a.queueId,
+      }))
+      const at = (mins: number) => `${REPORT_DATE} ${timeOfMinutes(mins)}`
+      // The work that stands, each system's on its own alerts: locked to WIP, then (15 minutes later) worked.
+      const work = (w: WorkState | undefined, own: Alert[], source: "Titan" | "VisionWeb", key: string) => {
+        if (!w || w.status === "unworked" || !w.assignee) return
+        const last = Math.max(0, ...own.map((a) => minutesOf(a.time)))
+        const done = w.at ? minutesOf(w.at) : last + 25
+        const locked = w.status === "worked" ? done - 15 : done
+        entries.push({ id: `lk-${key}`, dateTime: at(locked), actor: w.assignee, source, ...statusChange("unworked", "wip") })
+        if (w.status === "worked")
+          entries.push({ id: `wk-${key}`, dateTime: at(done), actor: w.assignee, source, ...statusChange("wip", "worked"), detail: w.dispositions?.join(", ") })
+      }
+      work(m.initialWork, alerts.filter((a) => !a.vwViolated), "Titan", m.mid)
+      work(VW_WORK[m.mid], alerts.filter((a) => a.vwViolated), "VisionWeb", `vw-${m.mid}`)
+      for (const n of INITIAL_NOTES[m.mid] ?? [])
+        entries.push({ id: `nt-${n.id}`, dateTime: n.dateTime, actor: n.author, source: n.source, action: "added note.", detail: n.body })
+      return [m.mid, entries.sort((a, b) => sortKeyOf(b.dateTime) - sortKeyOf(a.dateTime))]
+    })
+  )
 }
 
 export interface Case {

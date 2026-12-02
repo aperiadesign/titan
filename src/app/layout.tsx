@@ -14,7 +14,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] })
 
 export const metadata: Metadata = {
   title: "Aperia Risk",
-  description: "Aperia Risk: Mastercard queues and alerted merchants. Available on Ask Nanci.",
+  description: "Aperia Risk: Mastercard queues and alerted merchants. On the Ask Nanci platform.",
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

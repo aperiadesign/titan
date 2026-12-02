@@ -5,11 +5,14 @@ import {
   CURRENT_USER,
   INITIAL_CASES,
   INITIAL_NOTES,
+  initialActivity,
+  statusChange,
   ALERTS,
   getMerchant,
   formatDateTime,
   formatTime,
   minutesOf,
+  type Activity,
   type Case,
   type Note,
   type WorkState,
@@ -71,6 +74,9 @@ interface TitanState {
   updateNote: (mid: string, id: string, body: string) => void
   deleteNote: (mid: string, id: string) => void
 
+  /** Each merchant's Activity Log, newest first: its alerts, and every change to its work made here. */
+  activity: Record<string, Activity[]>
+
   cases: Record<string, Case[]>
   createCase: (mid: string) => void
 
@@ -119,6 +125,16 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
   }))
   const [notes, setNotes] = React.useState(INITIAL_NOTES)
   const [cases, setCases] = React.useState(INITIAL_CASES)
+  const [activity, setActivity] = React.useState(initialActivity)
+  // A count, not the clock, keeps ids apart: Set Disposition with a note logs two lines in the same millisecond.
+  const logCount = React.useRef(0)
+  const log = (mid: string, entry: Omit<Activity, "id" | "dateTime" | "actor" | "source">) => {
+    const id = `ac-${++logCount.current}`
+    setActivity((p) => ({
+      ...p,
+      [mid]: [{ id, dateTime: formatDateTime(new Date()), actor: CURRENT_USER.name, source: "Titan", ...entry }, ...(p[mid] ?? [])],
+    }))
+  }
   // Every alert so far today on the Report Date: in this demo, all the merchant's Mastercard alerts.
   const setWork = (mid: string, next: AlertStatus) =>
     setStatuses((prev) => ({ ...prev, ...Object.fromEntries(ALERTS.filter((a) => a.mid === mid).map((a) => [a.id, next])) }))
@@ -132,10 +148,19 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
       statuses,
       merchantStatus: (mid) => merchantWorkOf(statuses, mid).status,
       merchantWork: (mid) => merchantWorkOf(statuses, mid),
-      lockMerchant: (mid) => setWork(mid, { status: "wip", assignee: CURRENT_USER.name, at: formatTime(new Date()) }),
-      unlockMerchant: (mid) => setWork(mid, { status: "unworked" }),
-      submitDisposition: (mid, dispositions) =>
-        setWork(mid, { status: "worked", dispositions, assignee: CURRENT_USER.name, at: formatTime(new Date()) }),
+      lockMerchant: (mid) => {
+        // From Unworked, or from Worked for Rework Merchant.
+        log(mid, statusChange(merchantWorkOf(statuses, mid).status, "wip"))
+        setWork(mid, { status: "wip", assignee: CURRENT_USER.name, at: formatTime(new Date()) })
+      },
+      unlockMerchant: (mid) => {
+        setWork(mid, { status: "unworked" })
+        log(mid, statusChange("wip", "unworked"))
+      },
+      submitDisposition: (mid, dispositions) => {
+        setWork(mid, { status: "worked", dispositions, assignee: CURRENT_USER.name, at: formatTime(new Date()) })
+        log(mid, { ...statusChange("wip", "worked"), detail: dispositions.join(", ") })
+      },
       viewState,
       setActiveView: (scope, id) => setViewState((p) => ({ ...p, [scope]: { ...p[scope], activeId: id } })),
       saveView: (scope, view, makeDefault) =>
@@ -166,8 +191,10 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
             },
           }
         }),
+      activity,
       notes,
-      addNote: (mid, body, extra) =>
+      addNote: (mid, body, extra) => {
+        log(mid, { action: "added note.", detail: body })
         setNotes((p) => ({
           ...p,
           [mid]: [
@@ -181,10 +208,17 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
             },
             ...(p[mid] ?? []),
           ],
-        })),
-      updateNote: (mid, id, body) =>
-        setNotes((p) => ({ ...p, [mid]: (p[mid] ?? []).map((n) => (n.id === id ? { ...n, body } : n)) })),
-      deleteNote: (mid, id) => setNotes((p) => ({ ...p, [mid]: (p[mid] ?? []).filter((n) => n.id !== id) })),
+        }))
+      },
+      updateNote: (mid, id, body) => {
+        log(mid, { action: "edited note.", detail: body })
+        setNotes((p) => ({ ...p, [mid]: (p[mid] ?? []).map((n) => (n.id === id ? { ...n, body } : n)) }))
+      },
+      deleteNote: (mid, id) => {
+        const gone = (notes[mid] ?? []).find((n) => n.id === id)
+        log(mid, { action: "deleted note.", detail: gone?.body })
+        setNotes((p) => ({ ...p, [mid]: (p[mid] ?? []).filter((n) => n.id !== id) }))
+      },
       cases,
       createCase: (mid) =>
         setCases((p) => {
@@ -206,7 +240,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
       },
       closeDqDetails: () => setDqMid(null),
     }),
-    [reportDate, statuses, viewState, notes, cases, dqMid, dqQueueId]
+    [reportDate, statuses, viewState, notes, activity, cases, dqMid, dqQueueId]
   )
 
   return <TitanContext.Provider value={value}>{children}</TitanContext.Provider>
