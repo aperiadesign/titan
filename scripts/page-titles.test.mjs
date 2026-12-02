@@ -1,5 +1,5 @@
-// Every page's tab title says where users are, most specific first, ending in "Aperia Risk": "Harbor Lane Bistro LLC ·
-// Alerted Merchants · Aperia Risk". Read from the source, so it runs without the app.
+// Every tab title is short: the feature, then the app, such as "Alerted Merchants · Aperia Risk". A record's name (a
+// queue's, a merchant's) never goes in it. Read from the source, so it runs without the app.
 
 import { test } from "node:test"
 import assert from "node:assert/strict"
@@ -22,13 +22,31 @@ const read = (f) => (fs.existsSync(f) ? fs.readFileSync(f, "utf8") : "")
 const setsTitle = (src) => /export (async )?function generateMetadata|export const metadata[^=]*=\s*\{[^}]*title/.test(src)
 const rel = (f) => path.relative(ROOT, f)
 
-test("every page sets its tab title, in its page or its own folder's layout", () => {
+/** A page's title: from the page, or the nearest layout above it, but not the root's bare app name. */
+function titleSource(page) {
+  for (let dir = path.dirname(page); dir !== APP; dir = path.dirname(dir)) {
+    for (const f of [dir === path.dirname(page) ? page : null, path.join(dir, "layout.tsx")].filter(Boolean)) {
+      if (setsTitle(read(f))) return f
+    }
+  }
+  return null
+}
+
+test("every page's tab title names its feature", () => {
   const missing = files(APP, "page.tsx")
     .filter((page) => !/^\s*redirect\(/m.test(read(page)))
-    .filter((page) => !setsTitle(read(page)) && !setsTitle(read(path.join(path.dirname(page), "layout.tsx"))))
+    .filter((page) => !titleSource(page))
     .map(rel)
   assert.deepEqual(missing, [],
-    'Give each page a tab title: export generateMetadata (or metadata) with its title, most specific first, such as "Queue Assignment · <queue name>"')
+    'Give the page its feature\'s tab title: export const metadata = { title: "<Feature>" } in the page, or in its section\'s layout')
+})
+
+test("a tab title is a fixed feature name, never a record's name", () => {
+  const dynamic = [...files(APP, "page.tsx"), ...files(APP, "layout.tsx")]
+    .filter((f) => /export (async )?function generateMetadata|title:\s*`/.test(read(f)))
+    .map(rel)
+  assert.deepEqual(dynamic, [],
+    'Keep the tab title short: the feature only, such as "Queues", not a queue\'s or a merchant\'s name. Use a fixed metadata title, no generateMetadata')
 })
 
 test("every layout that sets a title keeps the template, so pages under it still end in Aperia Risk", () => {

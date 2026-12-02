@@ -47,11 +47,8 @@ function Section({ title, table, children }: { title: string; table?: boolean; c
   return table ? <SortSlot>{card}</SortSlot> : card
 }
 
-/** The tab title: Queue Assignment, of the queue. */
-export async function generateMetadata({ params }: { params: Promise<{ queueId: string }> }): Promise<Metadata> {
-  const { queueId } = await params
-  return { title: `Queue Assignment · ${getQueue(queueId)?.name ?? "Queue"}` }
-}
+/** The tab title: the feature, Queue Assignment. */
+export const metadata: Metadata = { title: "Queue Assignment" }
 
 /** A queue's Queue Assignment, its settings: read only, exactly what the assignment's DMN upload defines (Aperia sets
  * it up; no one edits it here), or for a VisionWeb queue what VisionWeb sets. */
