@@ -10,20 +10,19 @@ import { cn } from "@/lib/utils"
 /**
  * Titan sorts tables from their column headings, with no Sort button. DataTable does this itself; this is the same
  * heading for a table inside a titled card, which DataTable cannot hold (its own box has no header). It follows the
- * library's heading: a ghost button, a muted ⇅ at rest, the column's own direction first, then the other, then the
- * list's own order.
+ * library's heading: a ghost button, a muted ⇅ at rest, ascending first (aperia-ds5 0.4.2: sort always starts
+ * ascending), then descending, then the list's own order.
  */
 export function useHeadingSort<Row>(rows: Row[], fields: readonly SortField<Row>[], onSort?: () => void) {
   const [state, setState] = React.useState<SortState>(UNSORTED)
   const sorted = React.useMemo(() => sortRows(rows, fields, state), [rows, fields, state])
 
   const press = (field: SortField<Row>) => {
-    const starts = field.starts ?? "asc"
     setState((s) =>
       s.by !== field.value
-        ? { by: field.value, direction: starts }
-        : s.direction === starts
-          ? { by: field.value, direction: starts === "asc" ? "desc" : "asc" }
+        ? { by: field.value, direction: "asc" }
+        : s.direction === "asc"
+          ? { by: field.value, direction: "desc" }
           : UNSORTED
     )
     onSort?.()

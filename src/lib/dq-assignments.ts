@@ -1,4 +1,4 @@
-import type { ParamCode } from "./data"
+import { PARAMETERS, VW_PARAMETERS, type ParamCode } from "./data"
 
 /** A DQ Assignment as its DMN upload defines it: who it covers, which merchants it evaluates and how they alert. */
 export interface DqAssignment {
@@ -14,8 +14,9 @@ export interface DqAssignment {
   client: string
   filters: { filter: string; rule: string; value: string; note?: string }[]
   filterSummary: string
+  /** Mastercard's P#C parameters on a Mastercard queue, VisionWeb's P-codes on a VisionWeb queue. */
   parameters: {
-    code: ParamCode
+    code: ParamCode | string
     enabled: boolean
     indicator: string
     indicatorNote: string
@@ -96,4 +97,60 @@ export const DQ_ASSIGNMENTS: DqAssignment[] = [
   },
 ]
 
+/** A VisionWeb parameter as an assignment row, as VisionWeb's parameter list sets it: its first-alert indicator and
+ * threshold, and its re-alert indicator and threshold. */
+const vwParameter = (code: string): DqAssignment["parameters"][number] => {
+  const p = VW_PARAMETERS[code]
+  return {
+    code,
+    enabled: true,
+    indicator: p.indicator,
+    indicatorNote: "First-alert indicator",
+    threshold: p.threshold ? { value: p.threshold, note: "First-alert threshold" } : undefined,
+    settings: p.group,
+    settingsNote: "VisionWeb parameter group",
+    reAlert: p.reIndicator || "Not used",
+    reAlertNote: p.reThreshold ? `Threshold ${p.reThreshold}` : undefined,
+  }
+}
+
+// VisionWeb's queues (demo data), set up and changed in VisionWeb.
+DQ_ASSIGNMENTS.push(
+  {
+    queueId: "vw-volume-spike",
+    assignmentId: "VW-VOL-014",
+    version: "3.1",
+    effective: "01/12/2026 12:00 AM",
+    changedBy: "VisionWeb",
+    status: "Active",
+    queueType: "Detection",
+    startDate: "01/12/2026",
+    expirationDate: "12/31/2026",
+    client: "MVRK · all merchants",
+    filters: [{ filter: "Net Amount Today", rule: "At or Above", value: "$1,000.00" }],
+    filterSummary: "Evaluate merchants whose net amount today is at or above $1,000.00.",
+    parameters: [vwParameter("P4"), vwParameter("P5"), vwParameter("P6")],
+    matchLogic: "Match Any",
+  },
+  {
+    queueId: "vw-keyed-foreign",
+    assignmentId: "VW-KEY-022",
+    version: "2.4",
+    effective: "03/02/2026 12:00 AM",
+    changedBy: "VisionWeb",
+    status: "Active",
+    queueType: "Detection",
+    startDate: "03/02/2026",
+    expirationDate: "03/01/2027",
+    client: "MVRK · card-not-present merchants",
+    filters: [{ filter: "Card Present", rule: "Exclude", value: "Card-present only merchants" }],
+    filterSummary: "Evaluate merchants that take card-not-present transactions.",
+    parameters: [vwParameter("P2"), vwParameter("P7"), vwParameter("P8")],
+    matchLogic: "Match Any",
+  }
+)
+
 export const dqAssignmentFor = (queueId: string) => DQ_ASSIGNMENTS.find((a) => a.queueId === queueId)
+
+/** A parameter's name: Mastercard's or VisionWeb's. */
+export const parameterName = (code: string) => PARAMETERS[code as ParamCode]?.name ?? VW_PARAMETERS[code]?.name ?? code

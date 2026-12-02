@@ -8,7 +8,6 @@ import { Button } from "aperia-ds5"
 import { Checkbox } from "aperia-ds5"
 import { Input } from "aperia-ds5"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "aperia-ds5"
-import { Label } from "aperia-ds5"
 import { Field, FieldGroup, FieldLabel, FormSheet, ReasonTooltip, SheetForm, SortableList, SortableRow, moveItem, useSheetForm } from "aperia-ds5"
 import {
   AlertDialog,
@@ -40,13 +39,14 @@ type Draft = { name: string; isDefault: boolean; columns: ColumnSetting[] }
 function ColumnToggle({ setting, onToggle }: { setting: ColumnSetting; onToggle: (id: string, visible: boolean) => void }) {
   const def = columnById(setting.id)
   return (
-    <>
+    // A Field row, so the box and its name are one target, 36 tall on a touch screen (aperia-ds5 control-in-field).
+    <Field orientation="horizontal" className="flex-1">
       <Checkbox id={`col-${setting.id}`} checked={setting.visible} onCheckedChange={(v) => onToggle(setting.id, v === true)} />
-      <Label htmlFor={`col-${setting.id}`} className="flex-1 font-normal">
+      <FieldLabel htmlFor={`col-${setting.id}`} className="flex-1 font-normal">
         {def.label}
-      </Label>
+      </FieldLabel>
       {def.code && <span className="text-muted-foreground text-xs">{def.code}</span>}
-    </>
+    </Field>
   )
 }
 
@@ -160,8 +160,6 @@ export function ViewSheet({
             <Button
               type="button"
               variant="link"
-              size="xs"
-              className="text-link h-auto px-0"
               onClick={() => form.set("columns", defaultColumnSettings(scope))}
             >
               Reset to Default
@@ -177,14 +175,21 @@ export function ViewSheet({
             {shown} of {total} shown
           </p>
 
+          {/* Every row one list row tall (32 with a mouse, 36 on touch), locked and movable alike, as the filter's choice
+              rows and menu rows are. */}
           <ul className="flex flex-col pt-2 pb-4">
             {locked.filter((c) => matches(c.label)).map((c) => (
-              <li key={c.id} className="flex h-7 items-center gap-2 text-sm">
+              <li key={c.id} className="flex min-h-(--list-row) items-center gap-2 text-sm">
                 <Lock className="size-4 shrink-0" aria-label="Locked column" />
-                <Checkbox id={`col-${c.id}`} checked disabled />
-                <Label htmlFor={`col-${c.id}`} className="flex-1 font-normal">
-                  {c.label}
-                </Label>
+                {/* Disabled With a Reason: the locked row says why its box cannot be cleared, anywhere on the row. */}
+                <ReasonTooltip reason="Always shown.">
+                  <Field orientation="horizontal" className="flex-1">
+                    <Checkbox id={`col-${c.id}`} checked disabled />
+                    <FieldLabel htmlFor={`col-${c.id}`} className="flex-1 font-normal">
+                      {c.label}
+                    </FieldLabel>
+                  </Field>
+                </ReasonTooltip>
               </li>
             ))}
             {q ? (
@@ -192,7 +197,7 @@ export function ViewSheet({
               columns
                 .filter((c) => matches(columnById(c.id).label))
                 .map((c) => (
-                  <li key={c.id} className="flex h-7 items-center gap-2 rounded-sm text-sm">
+                  <li key={c.id} className="flex min-h-(--list-row) items-center gap-2 rounded-sm text-sm">
                     <GripVertical className="size-4 shrink-0 opacity-30" aria-hidden />
                     <ColumnToggle setting={c} onToggle={toggle} />
                   </li>
@@ -206,7 +211,7 @@ export function ViewSheet({
                 {columns.map((c) => (
                   <SortableRow key={c.id} id={c.id}>
                     {(row, handle) => (
-                      <li {...row} className={cn("flex h-7 items-center gap-2 rounded-sm text-sm", row.className)}>
+                      <li {...row} className={cn("flex min-h-(--list-row) items-center gap-2 rounded-sm text-sm", row.className)}>
                         {/* The library's grip, pulled in to the 16px icon's place and kept in the text color, as Titan's list shows it. */}
                         <span className="-mx-1.5 flex shrink-0 [&_button]:text-foreground">{handle(`Reorder ${columnById(c.id).label}`)}</span>
                         <ColumnToggle setting={c} onToggle={toggle} />

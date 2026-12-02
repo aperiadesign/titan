@@ -1,0 +1,196 @@
+"use client"
+
+import * as React from "react"
+import { Lock } from "lucide-react"
+
+import { Alert, AlertDescription, AlertTitle, Badge, Button, toast } from "aperia-ds5"
+import { Checkbox } from "aperia-ds5"
+import { Field, FieldLabel, FieldSet, Separator } from "aperia-ds5"
+import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "aperia-ds5"
+import { Textarea } from "aperia-ds5"
+import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
+import { CURRENT_USER, DISPOSITIONS, REPORT_DATE, type WorkState } from "@/lib/data"
+import { useTitan } from "@/lib/store"
+import { STATUS_BADGE, STATUS_LABEL, StatusBadge } from "./badges"
+
+const POPOVER_WIDTH = 360
+
+/** Whether the work is a lock someone else holds: WIP, assigned to another user. */
+export const lockedByOther = (work: WorkState) => work.status === "wip" && !!work.assignee && work.assignee !== CURRENT_USER.name
+
+/**
+ * A merchant's Work Status, in either system. WIP is held by one person: held by you, the badge has no icon; held by someone else, it
+ * carries a lock, and names who holds it on hover. Only someone else's lock has a mark, so it stands out.
+ */
+export function WorkStatusBadge({ work }: { work: WorkState }) {
+  // Your own lock: no icon, so someone else's stands out, but its hover says it is yours.
+  if (work.status === "wip" && !lockedByOther(work))
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Badge tabIndex={0} className={STATUS_BADGE.wip} aria-label="WIP, locked by you">
+            {STATUS_LABEL.wip}
+          </Badge>
+        </TooltipTrigger>
+        <TooltipContent>Locked by you</TooltipContent>
+      </Tooltip>
+    )
+  if (!lockedByOther(work)) return <StatusBadge status={work.status} />
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Badge tabIndex={0} className={STATUS_BADGE.wip} aria-label={`WIP, locked by ${work.assignee}`}>
+          <Lock />
+          {STATUS_LABEL.wip}
+        </Badge>
+      </TooltipTrigger>
+      <TooltipContent>Locked by {work.assignee}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+/**
+ * The merchant page's notice when someone else holds the merchant, in Titan or in VisionWeb: their lock stands until
+ * they unlock it or give it its dispositions, so the page is view only. An alert, as it is a state that lasts while the
+ * page is open.
+ */
+export function WorkLockBanner({ work, system }: { work?: WorkState; system: "Mastercard" | "VisionWeb" }) {
+  if (!work || !lockedByOther(work)) return null
+  return (
+    // A light amber, WIP's hue, so it reads with the locked WIP badge; the lock in WIP's own color. Then when it was locked.
+    <Alert role="status" className="border-amber-300 bg-amber-50 *:[svg]:text-status-wip">
+      <Lock />
+      <AlertTitle>
+        Locked by {work.assignee}
+        {system === "VisionWeb" && " in VisionWeb"}
+      </AlertTitle>
+      {work.at && (
+        <AlertDescription>
+          {REPORT_DATE} {work.at}
+        </AlertDescription>
+      )}
+    </Alert>
+  )
+}
+
+/**
+ * The merchant page's work actions, by where its work stands. It works the merchant, not one queue's alert: what it
+ * sets covers every Mastercard alert the merchant has in today's cycles so far, in every queue.
+ * - Unworked: Work Merchant, which locks it to you in WIP.
+ * - Worked, by anyone: a worked merchant is unlocked, so anyone can Rework Merchant, such as a manager correcting it,
+ *   or its worker fixing a mistake. It locks it to you in WIP again and asks for no reason.
+ * - WIP, locked to you: Unlock Merchant, which releases it to Unworked (one flow, whether it was worked before or not:
+ *   a reworked merchant's dispositions go), then Disposition, the main action, last.
+ * - WIP locked to someone else: nothing. The page is view only, and its banner says who holds it.
+ */
+export function WorkActions({ mid }: { mid: string }) {
+  const { merchantWork, lockMerchant, unlockMerchant } = useTitan()
+  const work = merchantWork(mid)
+  const mine = work.assignee === CURRENT_USER.name
+
+  if (work.status === "unworked" || work.status === "worked")
+    return (
+      <Button
+        onClick={() => {
+          lockMerchant(mid)
+          toast.success("Merchant locked to you.")
+        }}
+      >
+        {work.status === "worked" ? "Rework Merchant" : "Work Merchant"}
+      </Button>
+    )
+  if (work.status === "wip" && mine)
+    return (
+      <>
+        <Button
+          variant="outline"
+          onClick={() => {
+            unlockMerchant(mid)
+            toast.success("Merchant unlocked.")
+          }}
+        >
+          Unlock Merchant
+        </Button>
+        <DispositionPopover mid={mid} />
+      </>
+    )
+  return null
+}
+
+/** Disposition: one or more dispositions, and an optional note, for the merchant you hold. Save makes it Worked. */
+function DispositionPopover({ mid }: { mid: string }) {
+  const { submitDisposition, addNote } = useTitan()
+  const uid = React.useId()
+  const [open, setOpen] = React.useState(false)
+  const [picked, setPicked] = React.useState<string[]>([])
+  const [noteText, setNoteText] = React.useState("")
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        // Opening starts the form empty.
+        if (next) {
+          setPicked([])
+          setNoteText("")
+        }
+        setOpen(next)
+      }}
+    >
+      <PopoverTrigger asChild>
+        <Button>Disposition</Button>
+      </PopoverTrigger>
+      {/* At the page's right edge, lined up with the button's end. */}
+      <PopoverContent align="end" style={{ width: POPOVER_WIDTH }}>
+        <PopoverHeader>
+          <PopoverTitle>Disposition</PopoverTitle>
+        </PopoverHeader>
+        {/* `contents`, so the form's parts take the popover's own 12px gap (Spacing and Sizes: a popover's p-3). */}
+        <form
+          className="contents"
+          onSubmit={(e) => {
+            e.preventDefault()
+            // In the list's order, whatever order they were picked in.
+            const dispositions = DISPOSITIONS.filter((d) => picked.includes(d))
+            submitDisposition(mid, dispositions)
+            // An optional note goes to the merchant's Notes, with the change it was written with.
+            if (noteText.trim()) addNote(mid, noteText.trim(), { change: `Changed to Worked · ${dispositions.join(", ")}` })
+            toast.success("Disposition submitted.")
+            setOpen(false)
+          }}
+        >
+          {/* One or more: a checkbox each. A divider between sections runs the panel's full width, out through its
+              12px padding; only a divider between items in a list stays inset. */}
+          <FieldSet aria-label="Dispositions">
+            {DISPOSITIONS.map((d) => (
+              <Field key={d} orientation="horizontal">
+                <Checkbox
+                  id={`${uid}-${d}`}
+                  checked={picked.includes(d)}
+                  onCheckedChange={(v) => setPicked((p) => (v === true ? [...p, d] : p.filter((x) => x !== d)))}
+                />
+                <FieldLabel htmlFor={`${uid}-${d}`} className="font-normal">
+                  {d}
+                </FieldLabel>
+              </Field>
+            ))}
+          </FieldSet>
+          <Separator className="-mx-3 data-horizontal:w-[calc(100%+1.5rem)]" />
+          <Field>
+            <FieldLabel htmlFor={`note-${uid}`}>Note (Optional)</FieldLabel>
+            <Textarea id={`note-${uid}`} rows={3} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
+          </Field>
+          {/* A popover's form ends with Cancel in Outline, then the action. */}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button type="submit" disabled={picked.length === 0}>
+              Save
+            </Button>
+          </div>
+        </form>
+      </PopoverContent>
+    </Popover>
+  )
+}

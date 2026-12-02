@@ -8,19 +8,29 @@ import {
   ALERTS,
   getMerchant,
   formatDateTime,
+  formatTime,
+  minutesOf,
   type Case,
   type Note,
+  type WorkState,
   type WorkStatus,
 } from "./data"
 import { defaultColumnSettings, type SavedView, type ViewScope } from "./columns"
 
-interface AlertStatus {
-  status: WorkStatus
-  note?: string
-}
+type AlertStatus = WorkState
 
 /** Least-worked first: a merchant is Unworked while any queue is, WIP while any is in progress, then Worked. */
 const STATUS_ORDER: WorkStatus[] = ["unworked", "wip", "worked"]
+
+/** The merchant's work: the least-worked of its Mastercard alerts, with that alert's dispositions and assignee. */
+function merchantWorkOf(statuses: Record<string, AlertStatus>, mid: string): WorkState {
+  const own = ALERTS.filter((a) => a.mid === mid).map((a) => statuses[a.id])
+  for (const st of STATUS_ORDER) {
+    const w = own.find((o) => o.status === st)
+    if (w) return w
+  }
+  return { status: "unworked" }
+}
 
 interface ViewState {
   views: SavedView[]
@@ -32,12 +42,23 @@ interface TitanState {
   reportDate: Date
   setReportDate: (d: Date) => void
 
-  /** Work status per alert, i.e. per merchant per detection queue, keyed by alert id. */
+  /** Work status per Mastercard alert, keyed by alert id: what the merchant's work covered when it came in. */
   statuses: Record<string, AlertStatus>
-  /** The merchant's status across its queues: the least-worked one. */
+  /** The merchant's status: the least-worked of its alerts (all the same, once the merchant is worked). */
   merchantStatus: (mid: string) => WorkStatus
-  /** Apply Mark Work / Disposition to one alert (one queue) only. */
-  submitDisposition: (alertId: string, input: { wip: boolean; disposition?: string }) => void
+  /** The merchant's Mastercard work: its status, with the dispositions and the assignee of the alert that sets it. */
+  merchantWork: (mid: string) => WorkState
+  /**
+   * The merchant's work, on every Mastercard alert it has in today's cycles so far, in every queue, as one decision.
+   * VisionWeb alerts keep VisionWeb's status (worked there), and an alert that comes in later starts Unworked.
+   *
+   * Work Merchant locks it to you, in WIP, so no one else changes it; Unlock Merchant releases it to Unworked (also a
+   * reworked one, whose dispositions go); Disposition, while you hold it, gives it one or more dispositions, and it is
+   * Worked.
+   */
+  lockMerchant: (mid: string) => void
+  unlockMerchant: (mid: string) => void
+  submitDisposition: (mid: string, dispositions: string[]) => void
 
   viewState: Record<ViewScope, ViewState>
   setActiveView: (scope: ViewScope, id: string) => void
@@ -80,18 +101,15 @@ function initialViews(scope: ViewScope): ViewState {
   }
 }
 
-const dispositionShort = (d: string) => {
-  const [, after] = d.split(" — ")
-  return after ?? d
-}
-
 export function TitanProvider({ children }: { children: React.ReactNode }) {
   const [reportDate, setReportDate] = React.useState(() => new Date(2026, 9, 28))
   const [statuses, setStatuses] = React.useState<Record<string, AlertStatus>>(() =>
     Object.fromEntries(
       ALERTS.map((a) => {
         const m = getMerchant(a.mid)!
-        return [a.id, { status: m.initialStatus, note: m.statusNote }]
+        // The demo's opening work covers the merchant's alerts up to when it was done; a later one starts Unworked.
+        const work = m.initialWork
+        return [a.id, work.at && minutesOf(a.time) > minutesOf(work.at) ? { status: "unworked" as const } : work]
       })
     )
   )
@@ -101,6 +119,9 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
   }))
   const [notes, setNotes] = React.useState(INITIAL_NOTES)
   const [cases, setCases] = React.useState(INITIAL_CASES)
+  // Every alert so far today on the Report Date: in this demo, all the merchant's Mastercard alerts.
+  const setWork = (mid: string, next: AlertStatus) =>
+    setStatuses((prev) => ({ ...prev, ...Object.fromEntries(ALERTS.filter((a) => a.mid === mid).map((a) => [a.id, next])) }))
   const [dqMid, setDqMid] = React.useState<string | null>(null)
   const [dqQueueId, setDqQueueId] = React.useState<string | null>(null)
 
@@ -109,23 +130,12 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
       reportDate,
       setReportDate,
       statuses,
-      merchantStatus: (mid) => {
-        const own = ALERTS.filter((a) => a.mid === mid).map((a) => statuses[a.id].status)
-        return STATUS_ORDER.find((st) => own.includes(st)) ?? "unworked"
-      },
-      submitDisposition: (alertId, { wip, disposition }) => {
-        setStatuses((prev) => {
-          let next: AlertStatus
-          if (disposition) {
-            next = { status: "worked", note: `${dispositionShort(disposition)} by ${CURRENT_USER.name}` }
-          } else if (wip) {
-            next = { status: "wip", note: `Locked by ${CURRENT_USER.name}` }
-          } else {
-            next = { status: "unworked" }
-          }
-          return { ...prev, [alertId]: next }
-        })
-      },
+      merchantStatus: (mid) => merchantWorkOf(statuses, mid).status,
+      merchantWork: (mid) => merchantWorkOf(statuses, mid),
+      lockMerchant: (mid) => setWork(mid, { status: "wip", assignee: CURRENT_USER.name, at: formatTime(new Date()) }),
+      unlockMerchant: (mid) => setWork(mid, { status: "unworked" }),
+      submitDisposition: (mid, dispositions) =>
+        setWork(mid, { status: "worked", dispositions, assignee: CURRENT_USER.name, at: formatTime(new Date()) }),
       viewState,
       setActiveView: (scope, id) => setViewState((p) => ({ ...p, [scope]: { ...p[scope], activeId: id } })),
       saveView: (scope, view, makeDefault) =>

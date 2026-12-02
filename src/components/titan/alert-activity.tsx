@@ -6,13 +6,13 @@ import { Inbox } from "lucide-react"
 import { Badge, CardContent } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "aperia-ds5"
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "aperia-ds5"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "aperia-ds5"
 import type { SortField } from "aperia-ds5/list"
 import { alertsForMerchant, getQueue, merchantAlertHistoryFor, merchantCyclesFor, type Merchant } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { STATUS_BADGE, STATUS_LABEL, StatusIcon } from "./badges"
 import { useHeadingSort } from "./heading-sort"
-import { QueueLink } from "./links"
+import { OpenInVisionWeb, QueueLink } from "./links"
 import { GridFooter, usePaging } from "./grid-footer"
 
 /** An empty table's place in a card: an icon and "No [Items]". */
@@ -40,16 +40,16 @@ const CYCLE_SORT: SortField<Cycle>[] = [
   { value: "time", label: "Time", read: (r) => r.cycle },
   { value: "cycle", label: "MC File Cycle", read: (r) => r.cycle },
   { value: "queue", label: "Queue", read: (r) => queueName(r.queueId) },
-  { value: "violated", label: "MC Signals", read: (r) => r.violated.join(",") },
-  { value: "score", label: "MC Score", starts: "desc", read: (r) => r.score },
+  { value: "violated", label: "MC Parameters", read: (r) => r.violated.join(",") },
+  { value: "score", label: "MC Score", read: (r) => r.score },
 ]
 
 const HISTORY_SORT: SortField<HistoryRow>[] = [
-  { value: "date", label: "Date and Time", starts: "desc", read: (r) => -r.daysAgo },
+  { value: "date", label: "Date and Time", read: (r) => -r.daysAgo },
   { value: "queue", label: "Queue", read: (r) => queueName(r.queueId) },
   { value: "kind", label: "Alert/Re-Alert", read: (r) => r.kind },
-  { value: "params", label: "MC Signal", read: (r) => r.params.join(",") },
-  { value: "status", label: "Disposition", read: (r) => r.status },
+  { value: "params", label: "Parameter", read: (r) => r.params.join(",") },
+  { value: "status", label: "Work Status", read: (r) => r.status },
 ]
 
 /** The merchant's cycles today that alerted, one row per cycle and detection queue, straight in its card. */
@@ -84,7 +84,7 @@ export function TodaysCycles({ merchant }: { merchant: Merchant }) {
         ))}
       </TableBody>
     </Table>
-    <GridFooter {...pager} noun={["cycle", "cycles"]} />
+    <GridFooter {...pager} />
     </div>
   )
 }
@@ -121,6 +121,10 @@ export function AlertHistory({ merchant, range }: { merchant: Merchant; range: R
   const inRange = React.useMemo(() => all.filter((r) => r.daysAgo <= Number(range)), [all, range])
   const { sorted, head } = useHeadingSort(inRange, HISTORY_SORT)
   const { rows, pager } = usePaging(sorted)
+  // The actions column only when a row in the range has an action (a VisionWeb alert's Open in VisionWeb), checked over
+  // every page, so it does not come and go as users page.
+  const isVisionWeb = (r: HistoryRow) => getQueue(r.queueId)?.source === "VisionWeb"
+  const hasActions = sorted.some(isVisionWeb)
   if (sorted.length === 0) return <NoRows title="No Alerts" />
   return (
     <div className="flex flex-col">
@@ -132,6 +136,12 @@ export function AlertHistory({ merchant, range }: { merchant: Merchant; range: R
           {head("kind")}
           {head("params")}
           {head("status")}
+          {/* The row's action, kept at the right edge, as on Alert Status. */}
+          {hasActions && (
+            <TableHead pinned="end">
+              <span className="sr-only">Actions</span>
+            </TableHead>
+          )}
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -149,11 +159,17 @@ export function AlertHistory({ merchant, range }: { merchant: Merchant; range: R
                 {STATUS_LABEL[r.status]}
               </Badge>
             </TableCell>
+            {hasActions && (
+              <TableCell pinned="end" className="text-right">
+                {/* A VisionWeb queue's alert is worked in VisionWeb; a Mastercard one is worked here. */}
+                {isVisionWeb(r) && <OpenInVisionWeb queueId={r.queueId} />}
+              </TableCell>
+            )}
           </TableRow>
         ))}
       </TableBody>
     </Table>
-    <GridFooter {...pager} noun={["alert", "alerts"]} />
+    <GridFooter {...pager} />
     </div>
   )
 }

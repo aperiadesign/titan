@@ -13,7 +13,7 @@ import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "aperia-ds5"
 import { CURRENT_USER, getQueue, type Note } from "@/lib/data"
 import { useTitan } from "@/lib/store"
-import { McLogo } from "./mc-logo"
+import { QueueSourceLogo } from "./vw-logo"
 
 /** One note, as a library Item: the author's picture, name and when, its actions at the end, and the note itself across
  *  the item's full width with where it was written (Aperia Risk or VisionWeb). */
@@ -101,7 +101,7 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
             <p className="mb-1 text-sm break-words">{note.body}</p>
             {note.queueId && (
               <span className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs">
-                {getQueue(note.queueId)?.poweredBy === "Mastercard" && <McLogo className="h-2.5" />}
+                <QueueSourceLogo queue={getQueue(note.queueId)} size="small" />
                 <span className="truncate">{getQueue(note.queueId)?.name}</span>
               </span>
             )}
@@ -122,7 +122,7 @@ export function MerchantNotes({ mid }: { mid: string }) {
   const list = notes[mid] ?? []
 
   return (
-    <Card size="sm">
+    <Card>
       <CardHeader>
         <CardTitle>Notes</CardTitle>
       </CardHeader>

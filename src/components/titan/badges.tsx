@@ -4,7 +4,7 @@ import { Badge } from "aperia-ds5"
 import { cn } from "@/lib/utils"
 import { BAND_LEVEL, mcBand, type McBand, type WorkStatus } from "@/lib/data"
 
-const BAND_COLOR: Record<McBand, string> = {
+export const BAND_COLOR: Record<McBand, string> = {
   "Very Low": "#16a34a",
   Low: "#65a30d",
   Medium: "#ca8a04",
@@ -36,7 +36,7 @@ export function McBandBars({ band }: { band: McBand }) {
 export function McBandBadge({ score, className }: { score: number; className?: string }) {
   const band = mcBand(score)
   return (
-    <Badge variant="outline" className={cn("gap-1 rounded-full px-2 font-medium", className)}>
+    <Badge variant="outline" className={cn("gap-1 rounded-full font-medium", className)}>
       <McBandBars band={band} />
       {band}
     </Badge>
@@ -61,18 +61,29 @@ export function StatusIcon({ status, className }: { status: WorkStatus; classNam
 /** Each work status's badge classes: the solid status fill with white text, the same color as its Disposition button. */
 export const STATUS_BADGE: Record<WorkStatus, string> = {
   unworked: "gap-1 bg-status-unworked text-white",
-  wip: "gap-1 bg-status-wip text-white",
+  // WIP is a bright amber, with dark text for contrast, so a lock in progress stands out (the lock banner shares it).
+  wip: "gap-1 bg-amber-300 text-amber-950",
   worked: "gap-1 bg-status-worked text-white",
 }
 
-export function ResultBadge({ violated, labels = ["Violated", "Not violated"] }: { violated: boolean; labels?: [string, string] }) {
-  return violated ? (
-    <Badge className="rounded-full bg-destructive/10 font-normal text-destructive">{labels[0]}</Badge>
-  ) : (
-    <Badge variant="outline" className="rounded-full font-normal">
-      {labels[1]}
+/** A work status that cannot change here, such as a VisionWeb queue's alert, worked in VisionWeb. Its Disposition and
+ * Assignee show in columns of their own. */
+export function StatusBadge({ status }: { status: WorkStatus }) {
+  return (
+    <Badge className={STATUS_BADGE[status]}>
+      <StatusIcon status={status} />
+      {STATUS_LABEL[status]}
     </Badge>
   )
+}
+
+/**
+ * Whether a merchant tripped a parameter's check: Violated, the destructive badge (Status: a red state is the
+ * destructive badge), as tripping it is what alerts; Not Violated, an outline badge. Never a green check, which would
+ * read as all clear.
+ */
+export function ResultBadge({ violated }: { violated: boolean }) {
+  return violated ? <Badge variant="destructive">Violated</Badge> : <Badge variant="outline">Not Violated</Badge>
 }
 
 export function CountBadge({ count, active }: { count: number; active?: boolean }) {

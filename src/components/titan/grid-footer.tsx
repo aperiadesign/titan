@@ -37,13 +37,10 @@ export function usePaging<Row>(rows: Row[]) {
  * its left, the pages once the rows run past one page, and Rows per Page at its right. Wrap the table and this footer
  * in one `flex flex-col` block, so the card's gap between its parts does not open between the last row and the footer.
  */
-export function GridFooter({
-  noun,
-  ...pager
-}: ReturnType<typeof usePaging>["pager"] & { noun: readonly [string, string] }) {
+export function GridFooter(pager: ReturnType<typeof usePaging>["pager"]) {
   return (
     <CardFooter className="bg-card py-2">
-      <ListPager {...pager} noun={noun} />
+      <ListPager {...pager} />
     </CardFooter>
   )
 }

@@ -1,32 +1,25 @@
-import { Card, CardContent, CardDescription, CardHeader } from "aperia-ds5"
+import { StatTile } from "@/components/recipes/stat-tile"
+import { money } from "aperia-ds5/format"
 import type { summarize } from "@/lib/use-rows"
-import { Amount } from "./numbers"
 
 type Summary = ReturnType<typeof summarize>
 
-/** One figure on a small ds5 card: what it counts in the description style, the number below. */
-function StatCard({ label, value }: { label: string; value: React.ReactNode }) {
-  return (
-    <Card size="sm">
-      <CardHeader>
-        <CardDescription>{label}</CardDescription>
-      </CardHeader>
-      <CardContent className="text-2xl font-semibold tabular-nums">{value}</CardContent>
-    </Card>
-  )
-}
-
-export function QueueSummary({ s }: { s: Summary }) {
+/**
+ * The queue's figures, each an aperia-ds5 stat tile (recipes/stat-tile.tsx, copied as written, from aperia-ds5
+ * feat/v0.4 49bc936). Amounts go through ds5's money(), which writes a negative one in parentheses for the tile to color. A VisionWeb queue
+ * leaves out With VW and Without VW: every merchant in it has VisionWeb alerts.
+ */
+export function QueueSummary({ s, workable = true }: { s: Summary; workable?: boolean }) {
   return (
     <section className="grid grid-cols-2 gap-4 sm:grid-cols-4" aria-label="Queue summary">
-      <StatCard label="Alerted Merchants" value={s.total} />
-      <StatCard label="With VW" value={s.withVw} />
-      <StatCard label="Without VW" value={s.withoutVw} />
-      <StatCard label="Unworked" value={s.unworked} />
-      <StatCard label="WIP" value={s.wip} />
-      <StatCard label="Worked" value={s.worked} />
-      <StatCard label="% Worked" value={`${s.pctWorked}%`} />
-      <StatCard label="Today's Net Amount" value={<Amount value={s.netAmount} />} />
+      <StatTile label="Alerted Merchants" value={s.total} />
+      {workable && <StatTile label="With VW" value={s.withVw} />}
+      {workable && <StatTile label="Without VW" value={s.withoutVw} />}
+      <StatTile label="Unworked" value={s.unworked} />
+      <StatTile label="WIP" value={s.wip} />
+      <StatTile label="Worked" value={s.worked} />
+      <StatTile label="% Worked" value={`${s.pctWorked}%`} />
+      <StatTile label="Today's Net Amount" value={money(s.netAmount)} />
     </section>
   )
 }

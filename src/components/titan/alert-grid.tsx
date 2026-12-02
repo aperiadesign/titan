@@ -3,31 +3,48 @@
 import * as React from "react"
 import Link from "next/link"
 
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "aperia-ds5"
+import { Button, Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
-import { DataTable, RecordLink, type ColumnDef as TableColumn, type DataTableFeatures } from "aperia-ds5/data-table"
+import {
+  DataTableContent,
+  DataTablePagination,
+  DataTableToolbar,
+  RecordLink,
+  dataTableSortFields,
+  useDataTable,
+  type ColumnDef as TableColumn,
+  type DataTableFeatures,
+} from "aperia-ds5/data-table"
 import type { FilterField } from "aperia-ds5/list"
 import { cn } from "@/lib/utils"
 import {
   PARAM_ORDER,
   REPORT_DATE,
   alertKind,
-  alertsForMerchant,
   getQueue,
   mcBand,
   minutesOf,
+  DISPOSITIONS,
+  PARAMETERS,
   VW_PARAMETERS,
+  formatSigned,
+  vwActualFor,
   vwAlertsFor,
+  type Alert,
   type McBand,
+  type Merchant,
+  type ParamCode,
+  type QueueSource,
   type WorkStatus,
 } from "@/lib/data"
 import { columnById, columnsForScope, lockedColumns, type ColumnDef, type ColumnId, type Row, type ViewScope } from "@/lib/columns"
 import { useTitan } from "@/lib/store"
 import { CountBadge, McBandBadge, STATUS_LABEL } from "./badges"
-import { DispositionControl } from "./disposition-control"
-import { DqDetailsLink, QueueLink } from "./links"
+import { WorkStatusBadge } from "./work-actions"
+import { CountButton, DqDetailsLink, countOf, reportHref } from "./links"
 import { McLogo } from "./mc-logo"
+import { SourceLogo, VwLogo } from "./vw-logo"
 import { Amount, Signed } from "./numbers"
 
 export type StatusTab = "all" | WorkStatus
@@ -35,6 +52,92 @@ export type StatusTab = "all" | WorkStatus
 /** A row's violated parameters: its queue's, or every queue's merged in parameter order when the row is the merchant. */
 const violatedOf = (row: Row) =>
   row.alerts ? PARAM_ORDER.filter((code) => row.alerts!.some((a) => a.violated.includes(code))) : row.alert.violated
+
+/** A row's VisionWeb parameters: on a VisionWeb queue's alert, the ones that triggered it; elsewhere, every VisionWeb
+ * alert on the merchant. */
+const vwOf = (row: Row) => row.alert.vwViolated ?? vwAlertsFor(row.merchant.mid)
+
+/** A merchant's alerts from one system's queues: Mastercard's or VisionWeb's. */
+type SourceGroup = { source: QueueSource; alerts: Alert[] }
+
+/** A row's alerts by the system whose queue raised them, Mastercard first, each group latest first. */
+function bySource(row: Row): SourceGroup[] {
+  const alerts = row.alerts ?? [row.alert]
+  return (["Mastercard", "VisionWeb"] as const)
+    .map((source) => ({ source, alerts: alerts.filter((a) => getQueue(a.queueId)?.source === source) }))
+    .filter((g) => g.alerts.length > 0)
+}
+
+/** A group's alerted parameters: Mastercard's P#C parameters in parameter order, or VisionWeb's P-codes. */
+const groupParams = (g: SourceGroup) =>
+  g.source === "Mastercard"
+    ? PARAM_ORDER.filter((code) => g.alerts.some((a) => a.violated.includes(code)))
+    : [...new Set(g.alerts.flatMap((a) => a.vwViolated ?? []))]
+
+/** Re-Alert only when every alert in the group re-alerted. */
+const groupKind = (g: SourceGroup) => (g.alerts.every((a) => alertKind(a) === "Re-Alert") ? "Re-Alert" : "Alert")
+
+/** Every parameter alerted on the row's merchant, Mastercard's then VisionWeb's. */
+const allParams = (row: Row) => bySource(row).flatMap(groupParams)
+
+/** An alerted parameter with the merchant's value on it: "P#C2 +48", "P4 68%". */
+type ParamItem = { code: string; name: string; value?: string; detail?: string }
+
+/** A Mastercard parameter's Actual Indicator on the merchant, the value its column shows on a Mastercard queue. */
+function mcMeasure(m: Merchant, code: ParamCode): string {
+  switch (code) {
+    case "P#C1":
+      return mcBand(m.mcScore)
+    case "P#C2":
+      return formatSigned(m.scoreDelta, "")
+    case "P#C5":
+      return formatSigned(m.mcJump, "")
+    case "P#C7":
+      return formatSigned(m.mcNewHigh, "")
+    case "P#C11":
+      return `${formatSigned(m.volumePct, "%")} / ${formatSigned(m.scoreDelta, "")}`
+  }
+}
+
+const mcItem = (m: Merchant, code: ParamCode): ParamItem => ({
+  code,
+  name: PARAMETERS[code].name,
+  value: mcMeasure(m, code),
+  detail: m.paramActuals.find((p) => p.code === code)?.actual,
+})
+
+/** A VisionWeb parameter with the merchant's actual: its first figure inline, the whole actual in the tooltip. */
+const vwItem = (mid: string, code: string): ParamItem => {
+  const actual = vwActualFor(mid, code)
+  return { code, name: VW_PARAMETERS[code]?.name ?? code, value: actual?.split(" · ")[0], detail: actual }
+}
+
+/** Alerted parameters, each code with its value, and its name and full value on hover and focus. */
+function ParamValues({ items }: { items: ParamItem[] }) {
+  return (
+    <span className="inline-flex flex-wrap gap-x-1">
+      {items.map((p, i) => (
+        <Tooltip key={p.code}>
+          <TooltipTrigger asChild>
+            <span tabIndex={0} className="rounded-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+              <span className="text-muted-foreground">{p.code}</span>
+              {p.value && <span className="tabular-nums"> {p.value}</span>}
+              {i < items.length - 1 && <span className="text-muted-foreground"> ·</span>}
+            </span>
+          </TooltipTrigger>
+          <TooltipContent>
+            {p.name}
+            {p.detail && `: ${p.detail}`}
+          </TooltipContent>
+        </Tooltip>
+      ))}
+    </span>
+  )
+}
+
+/** A group's parameters with the merchant's values. */
+const groupItems = (g: SourceGroup, m: Merchant): ParamItem[] =>
+  g.source === "Mastercard" ? (groupParams(g) as ParamCode[]).map((c) => mcItem(m, c)) : groupParams(g).map((c) => vwItem(m.mid, c))
 
 /** One row per merchant, carrying its latest alert and all its alerts, latest first. */
 function byMerchant(rows: Row[]): Row[] {
@@ -49,20 +152,26 @@ function byMerchant(rows: Row[]): Row[] {
 function sortValue(row: Row, id: ColumnId): string | number {
   const { merchant: m, alert: a } = row
   switch (id) {
-    case "disposition":
+    case "workStatus":
       return ["unworked", "wip", "worked"].indexOf(row.status)
+    case "disposition":
+      return row.dispositions?.join(", ") ?? ""
+    case "assignee":
+      return row.assignee ?? ""
     case "mid":
       return m.mid
     case "merchantName":
       return m.name
     case "queueName":
-      return getQueue(a.queueId)?.name ?? ""
+      return (row.alerts ?? [a]).length
     case "mcc":
       return m.mcc
     case "violated":
       return violatedOf(row).join(",")
     case "vwAlerts":
-      return vwAlertsFor(m.mid).join(",")
+      return vwOf(row).join(",")
+    case "parameters":
+      return allParams(row).length
     case "mcScore":
     case "mcBand":
       return m.mcScore
@@ -101,42 +210,155 @@ function sortValue(row: Row, id: ColumnId): string | number {
   }
 }
 
-/** "+2" after a merchant's queue: a hover card lists every queue the merchant is alerted in, each with its violated
- * parameters and its DQ Details. */
-function OtherQueues({ row }: { row: Row }) {
-  const all = alertsForMerchant(row.merchant.mid)
-  const others = all.length - 1
-  if (others <= 0) return null
+/** The opening line of a popup a count opens: how many it lists. The row it opens from already names the merchant. */
+function PopupTitle({ children }: { children: React.ReactNode }) {
   return (
-    <HoverCard>
-      <HoverCardTrigger asChild>
-        <RecordLink aria-label={`${others} more queues`}>+{others}</RecordLink>
-      </HoverCardTrigger>
-      <HoverCardContent align="start" className="w-[380px]">
-        <div className="text-sm font-medium">
-          {row.merchant.name} · {all.length} Queues
-        </div>
-        <ul className="mt-2 flex flex-col">
-          {all.map((a, i) => (
-            <li key={a.id} className={cn("py-2", i > 0 && "border-t")}>
-              <QueueLink queueId={a.queueId} className="text-sm" />
-              <div className="text-muted-foreground mt-0.5 flex items-center gap-1.5 text-xs">
-                <span>{a.violated.join(", ")}</span>
-                <DqDetailsLink mid={row.merchant.mid} merchantName={row.merchant.name} queueId={a.queueId} />
-              </div>
+    <PopoverHeader>
+      <PopoverTitle>{children}</PopoverTitle>
+    </PopoverHeader>
+  )
+}
+
+/**
+ * How many queues alerted on the merchant. Clicking the count (or tapping it) opens the list of those queues, each
+ * name with its mark, opening the queue.
+ */
+/** The Queues and Parameters popups' layout: one section per system, under its mark and name, then its rows with a
+ * line between each. */
+function SourceSection({ source, children }: { source: QueueSource; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-1">
+      <h3 className="text-muted-foreground flex items-center gap-1.5 text-xs font-medium">
+        <SourceLogo source={source} />
+        {source}
+      </h3>
+      <ul className="flex flex-col">{children}</ul>
+    </section>
+  )
+}
+
+/** A row in a popup's section, with a line above every row but the first. */
+const sectionRow = (i: number, className?: string) => cn("py-2 text-sm", i > 0 && "border-t", className)
+
+/** Both popups are one width, so they read as one kind of panel. */
+const POPUP_WIDTH = "w-[400px]"
+
+/**
+ * A merchant's dispositions, read in a cell: always as their count, "1 Disposition" or "4 Dispositions", in the outline
+ * button the Queues and Parameters counts use, opening the list, so every row of the column reads the same way. The
+ * button names what it counts, which a bare number would not. An em dash when there are none.
+ */
+export function Dispositions({ list, label }: { list?: string[]; label: string }) {
+  if (!list?.length) return <span className="text-muted-foreground">—</span>
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <CountButton count={list.length} one="Disposition" many="Dispositions" aria-label={`${countOf(list.length, "disposition", "dispositions")}, ${label}`} />
+      </PopoverTrigger>
+      <PopoverContent align="start" className={POPUP_WIDTH}>
+        <PopupTitle>{countOf(list.length, "Disposition", "Dispositions")}</PopupTitle>
+        <ul className="flex flex-col">
+          {list.map((d, i) => (
+            <li key={d} className={sectionRow(i)}>
+              {d}
             </li>
           ))}
         </ul>
-      </HoverCardContent>
-    </HoverCard>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function QueueCount({ row }: { row: Row }) {
+  const all = row.alerts ?? [row.alert]
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <CountButton count={all.length} one="Queue" many="Queues" aria-label={`${countOf(all.length, "queue", "queues")}, ${row.merchant.name}`} />
+      </PopoverTrigger>
+      <PopoverContent align="end" className={POPUP_WIDTH}>
+        <PopupTitle>
+          {all.length} {all.length === 1 ? "Queue" : "Queues"}
+        </PopupTitle>
+        {/* Only the queues, by system as the Parameters popup is: each one's name, opening the queue. The section carries
+            the system's mark, so the rows do not repeat it. */}
+        <div className="flex flex-col gap-3">
+          {bySource(row).map((g) => (
+            <SourceSection key={g.source} source={g.source}>
+              {g.alerts.map((a, i) => (
+                <li key={a.id} className={sectionRow(i)}>
+                  <RecordLink asChild>
+                    <Link href={reportHref(a.queueId)}>{getQueue(a.queueId)?.name}</Link>
+                  </RecordLink>
+                </li>
+              ))}
+            </SourceSection>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+/**
+ * How many parameters alerted on the merchant, a count per system beside its mark. Clicking it opens the list:
+ * each parameter by system, with its name and the merchant's value on it.
+ */
+function ParamCount({ row }: { row: Row }) {
+  const groups = bySource(row)
+  const total = groups.reduce((n, g) => n + groupParams(g).length, 0)
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        {/* One outline button with a part per system, divided like a button group, so the whole count is one target. */}
+        <Button variant="outline" size="sm" aria-label={`${total} ${total === 1 ? "parameter" : "parameters"}, ${row.merchant.name}`}>
+          {/* Mark, count, divider, mark, count: one row with the same gap between every part, the count in body text. */}
+          <span className="inline-flex items-center gap-2 text-sm tabular-nums">
+            {groups.map((g, i) => (
+              <React.Fragment key={g.source}>
+                {i > 0 && <span aria-hidden className="bg-border h-4 w-px" />}
+                {/* The Mastercard mark keeps its own size: a button sizes any other svg to 16px square. */}
+                {g.source === "Mastercard" ? <McLogo className="size-auto h-[13px]" /> : <VwLogo />}
+                <span>{groupParams(g).length}</span>
+              </React.Fragment>
+            ))}
+          </span>
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent align="start" className={POPUP_WIDTH}>
+        <PopupTitle>
+          {total} {total === 1 ? "Parameter" : "Parameters"}
+        </PopupTitle>
+        <div className="flex flex-col gap-3">
+          {groups.map((g) => (
+            <SourceSection key={g.source} source={g.source}>
+                {groupItems(g, row.merchant).map((p, i) => (
+                  <li key={p.code} className={sectionRow(i, "flex items-baseline justify-between gap-4")}>
+                    <span className="min-w-0">
+                      <span className="text-muted-foreground">{p.code}</span> {p.name}
+                    </span>
+                    <span className="shrink-0 tabular-nums">{p.detail ?? p.value}</span>
+                  </li>
+                ))}
+            </SourceSection>
+          ))}
+        </div>
+      </PopoverContent>
+    </Popover>
   )
 }
 
 function Cell({ row, col }: { row: Row; col: ColumnDef }) {
   const { merchant: m, alert: a } = row
   switch (col.id) {
+    case "workStatus":
+      // The status only: a merchant is worked on its own page (a VisionWeb queue's alert, in VisionWeb). WIP is held by
+      // its assignee, in either system: someone else's shows a lock on the badge.
+      return <WorkStatusBadge work={{ status: row.status, assignee: row.assignee }} />
     case "disposition":
-      return <DispositionControl alertId={a.id} note={row.statusNote} />
+      return <Dispositions list={row.dispositions} label={m.name} />
+    case "assignee":
+      return row.assignee ?? <span className="text-muted-foreground">—</span>
     case "mid":
       return <span className="tabular-nums">{m.mid}</span>
     case "merchantName":
@@ -146,42 +368,23 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
         </RecordLink>
       )
     case "queueName":
-      return (
-        <div className="flex items-center gap-2">
-          <QueueLink queueId={a.queueId} />
-          <OtherQueues row={row} />
-        </div>
-      )
+      return <QueueCount row={row} />
+    case "parameters":
+      return <ParamCount row={row} />
     case "mcc":
       return m.mcc
     case "violated":
       // A merchant in several queues: its parameters merged, and DQ Details per queue in the Queue column's "+N".
       if (row.alerts && row.alerts.length > 1) return <span className="truncate">{violatedOf(row).join(", ")}</span>
-      return (
-        <div className="flex min-w-0 items-center gap-1.5">
-          <span className="truncate">{a.violated.join(", ")}</span>
-          <DqDetailsLink mid={m.mid} merchantName={m.name} queueId={a.queueId} />
-        </div>
-      )
+      // The queue's parameters open its DQ Details.
+      return <DqDetailsLink mid={m.mid} merchantName={m.name} queueId={a.queueId} codes={a.violated} />
     case "vwAlerts": {
-      // VisionWeb's own alerts on the merchant, beside Titan's MC Signals: each P-code names its parameter on hover.
-      const vw = vwAlertsFor(m.mid)
+      // VisionWeb's own alerts on the merchant, beside Titan's MC Parameters: each P-code names its parameter on hover.
+      const vw = vwOf(row)
       if (!vw.length) return <span className="text-muted-foreground">—</span>
-      return (
-        <span className="inline-flex flex-wrap gap-x-1">
-          {vw.map((code, i) => (
-            <Tooltip key={code}>
-              <TooltipTrigger asChild>
-                <span tabIndex={0} className="rounded-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-                  {code}
-                  {i < vw.length - 1 && ","}
-                </span>
-              </TooltipTrigger>
-              <TooltipContent>{VW_PARAMETERS[code]?.name}</TooltipContent>
-            </Tooltip>
-          ))}
-        </span>
-      )
+      // On a VisionWeb queue, its parameters open its DQ Details, read only.
+      if (a.vwViolated) return <DqDetailsLink mid={m.mid} merchantName={m.name} queueId={a.queueId} codes={a.vwViolated} />
+      return <ParamValues items={vw.map((c) => vwItem(m.mid, c))} />
     }
     case "mcScore":
       // The Mastercard mark says whose score it is.
@@ -210,8 +413,12 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
     case "history":
       return `${m.history90d} in 90d`
     case "alertRealert":
+      // On Alerted Merchants, the merchant's kind across its queues: Re-Alert only when every alert re-alerted. Each
+      // queue's own kind is in the Queues popup.
+      if (row.alerts) return (row.alerts ?? []).every((x) => alertKind(x) === "Re-Alert") ? "Re-Alert" : "Alert"
       return alertKind(a)
     case "alertTime":
+      // The latest alert (a merchant row's alert is its latest); each queue's time is in the Queues popup.
       return `${REPORT_DATE} ${a.time}`
     case "avgNetTicket":
       return <Amount value={m.avgNetTicket} />
@@ -239,18 +446,42 @@ const NUMERIC: ColumnId[] = [
   "daysSinceBoarding", "largestTxn", "mcHighToday", "mcScore24hAvg", "txnCount",
 ]
 const MONEY: ColumnId[] = ["netAmount", "avgNetTicket", "largestTxn"]
-// Numbers start at the largest, the order users read them in.
-const DESC: ColumnId[] = [...NUMERIC, "alertTime"]
 
-const choices = (values: string[]) => values.map((v) => ({ value: v, text: v }))
+const choices = (values: readonly string[]) => values.map((v) => ({ value: v, text: v }))
 
-/** One filter field per column the grid can show in this scope (visible or hidden in the current view). */
-function filterFields(scope: ViewScope): FilterField<Row>[] {
-  return columnsForScope(scope).map((c): FilterField<Row> => {
-    const label = c.label
+/** The Mastercard-parameter columns: MC Parameters and each parameter's Actual Indicator. */
+const MC_PARAMETER_COLUMNS: ColumnId[] = ["violated", "mcBand", "scoreDelta", "newHigh", "jump", "volScore"]
+
+/**
+ * The columns a queue's grid leaves out, as a queue alerts on one system's parameters only: a Mastercard queue shows no
+ * VW Parameters, and a VisionWeb queue no Mastercard parameters or their Actual Indicators.
+ */
+const notInQueue = (workable: boolean): ColumnId[] => (workable ? ["vwAlerts"] : MC_PARAMETER_COLUMNS)
+
+/**
+ * On Alerted Merchants, the Mastercard measures are not columns: each value sits beside its code in Parameters. They
+ * stay filterable, through columns the table holds but never shows.
+ */
+const FILTER_ONLY: Record<ViewScope, ColumnId[]> = { queue: [], merchant: ["mcBand", "scoreDelta", "newHigh", "jump", "volScore"] }
+
+/** The columns the grid holds in this scope: the ones it can show, then the filter-only ones. */
+const gridColumns = (scope: ViewScope, workable: boolean) => {
+  const out = scope === "queue" ? notInQueue(workable) : []
+  return [...columnsForScope(scope), ...FILTER_ONLY[scope].map(columnById)].filter((c) => !out.includes(c.id))
+}
+
+/** One filter field per column the grid holds (shown, hidden in the current view, or filter-only). */
+function filterFields(scope: ViewScope, workable: boolean): FilterField<Row>[] {
+  return gridColumns(scope, workable).map((c): FilterField<Row> => {
+    // A filter-only measure is named with its parameter, as its column heading would be.
+    const label = FILTER_ONLY[scope].includes(c.id) ? (c.header ?? c.label) : c.label
     switch (c.id) {
-      case "disposition":
+      case "workStatus":
         return { id: c.id, label, type: "enum", options: choices(["Unworked", "WIP", "Worked"]), read: (r) => STATUS_LABEL[r.status] }
+      case "disposition":
+        return { id: c.id, label, type: "enum", options: choices(DISPOSITIONS), read: (r) => r.dispositions ?? [] }
+      case "assignee":
+        return { id: c.id, label, type: "text", read: (r) => r.assignee ?? "" }
       case "mcBand":
         return { id: c.id, label, type: "enum", options: choices(BANDS), read: (r) => mcBand(r.merchant.mcScore) }
       case "queueName":
@@ -259,9 +490,11 @@ function filterFields(scope: ViewScope): FilterField<Row>[] {
       case "violated":
         return { id: c.id, label, type: "enum", options: choices(PARAM_ORDER), read: (r) => violatedOf(r) }
       case "alertRealert":
-        return { id: c.id, label, type: "enum", options: choices(["Alert", "Re-Alert"]), read: (r) => alertKind(r.alert) }
+        return { id: c.id, label, type: "enum", options: choices(["Alert", "Re-Alert"]), read: (r) => (r.alerts ? bySource(r).map(groupKind) : alertKind(r.alert)) }
+      case "parameters":
+        return { id: c.id, label, type: "enum", options: [...choices(PARAM_ORDER), ...vwChoices()], read: allParams }
       case "vwAlerts":
-        return { id: c.id, label, type: "enum", options: Object.keys(VW_PARAMETERS).map((v) => ({ value: v, text: `${v} · ${VW_PARAMETERS[v].name}` })), read: (r) => vwAlertsFor(r.merchant.mid) }
+        return { id: c.id, label, type: "enum", options: vwChoices(), read: (r) => vwOf(r) }
       default:
         if (MONEY.includes(c.id)) return { id: c.id, label, type: "money", read: (r) => Number(sortValue(r, c.id)) }
         if (NUMERIC.includes(c.id)) return { id: c.id, label, type: "number", read: (r) => Number(sortValue(r, c.id)) }
@@ -270,13 +503,22 @@ function filterFields(scope: ViewScope): FilterField<Row>[] {
   })
 }
 
-/** A Titan column as a DataTable column: its value sorts and searches, its cell renders as before. */
-function tableColumn(col: ColumnDef): TableColumn<DataTableFeatures, Row> {
+const vwChoices = () => Object.keys(VW_PARAMETERS).map((v) => ({ value: v, text: `${v} · ${VW_PARAMETERS[v].name}` }))
+
+const compare = (x: string | number, y: string | number) =>
+  typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true })
+
+/**
+ * A Titan column as a DataTable column. Its value is what its filter reads (aperia-ds5 filters a column by its value,
+ * not by the field's `read`), so a status filters by "Unworked" and Parameters by each code; it sorts by Titan's own
+ * order (`sortValue`), and its cell renders as Titan draws it.
+ */
+function tableColumn(col: ColumnDef, field: FilterField<Row>): TableColumn<DataTableFeatures, Row> {
   return {
     id: col.id,
-    accessorFn: (row) => sortValue(row, col.id),
+    accessorFn: (row) => field.read?.(row) as never,
+    sortFn: (a, b) => compare(sortValue(a.original, col.id), sortValue(b.original, col.id)),
     header: col.header ?? col.label,
-    sortDescFirst: DESC.includes(col.id),
     // Each column keeps the width Titan set for it, so values have room to breathe.
     meta: { align: col.align === "right" ? "right" : undefined, cellClassName: col.minWidth },
     cell: ({ row }) => <Cell row={row.original} col={col} />,
@@ -294,11 +536,15 @@ export function AlertGrid({
   rows,
   scope,
   initialTab = "all",
+  workable = true,
 }: {
   rows: Row[]
   scope: ViewScope
   /** The status tab the grid opens on, such as the one a Queues count links to. */
   initialTab?: StatusTab
+  /** False for a VisionWeb queue, worked in VisionWeb: its statuses show but do not change, and it shows VisionWeb's
+   * parameters only. */
+  workable?: boolean
 }) {
   const { viewState } = useTitan()
   const state = viewState[scope]
@@ -307,14 +553,25 @@ export function AlertGrid({
   // Work status is per queue, so only queue grids show it: the status tabs and the Disposition column.
   const queueLevel = scope === "queue"
   const [tab, setTab] = React.useState<StatusTab>(initialTab)
-  const fields = React.useMemo(() => filterFields(scope), [scope])
+  const fields = React.useMemo(() => filterFields(scope, workable), [scope, workable])
 
-  // Same order as Edit View: the locked columns first, then the view's visible columns in its order.
+  // Every column the grid holds, in Edit View's order: the locked columns, the view's columns (shown or not), then the
+  // filter-only ones. Only the locked and the view's shown columns show.
   const viewColumns = view?.columns
-  const columns = React.useMemo(() => {
-    const chosen = viewColumns?.filter((c) => c.visible).map((c) => columnById(c.id)) ?? []
-    return [...lockedColumns(scope), ...chosen].map(tableColumn)
-  }, [scope, viewColumns])
+  const { columns, visibility } = React.useMemo(() => {
+    const held = gridColumns(scope, workable)
+    const ids = new Set(held.map((c) => c.id))
+    const ordered = [
+      ...lockedColumns(scope).map((c) => c.id),
+      ...(viewColumns ?? []).map((c) => c.id),
+      ...held.map((c) => c.id),
+    ].filter((id, i, all) => ids.has(id) && all.indexOf(id) === i)
+    const shown = new Set([...lockedColumns(scope).map((c) => c.id), ...(viewColumns ?? []).filter((c) => c.visible).map((c) => c.id)])
+    return {
+      columns: ordered.map((id) => tableColumn(columnById(id), fields.find((f) => f.id === id)!)),
+      visibility: Object.fromEntries(ordered.map((id) => [id, shown.has(id)])),
+    }
+  }, [scope, workable, viewColumns, fields])
 
   const counts = {
     all: rows.length,
@@ -326,26 +583,41 @@ export function AlertGrid({
   const base = React.useMemo(() => (queueLevel ? rows : byMerchant(rows)), [queueLevel, rows])
   const data = tab === "all" ? base : base.filter((r) => r.status === tab)
 
+  // Built from DataTable's parts, laid out as DataTable lays them out, so the grid can hold columns it does not show.
+  const table = useDataTable({ columns, data })
+  // Applied while rendering, before anything paints, so a hidden column never shows for a moment.
+  const visibilityKey = JSON.stringify(visibility)
+  const [appliedKey, setAppliedKey] = React.useState<string | null>(null)
+  if (appliedKey !== visibilityKey) {
+    setAppliedKey(visibilityKey)
+    table.setColumnVisibility(visibility)
+  }
+  const sortFields = dataTableSortFields(table)
+
   return (
-    <DataTable
-      columns={columns}
-      data={data}
-      noun={["alerted merchant", "alerted merchants"]}
-      search={{ placeholder: "Search MID or merchant name" }}
-      filters={{ fields }}
-    >
-      {queueLevel && (
-        <Tabs value={tab} onValueChange={(v) => setTab(v as StatusTab)}>
-          <TabsList>
-            {TABS.map(([value, label]) => (
-              <TabsTrigger key={value} value={value} className="gap-1.5 px-2">
-                {label}
-                <CountBadge count={counts[value]} active={tab === value} />
-              </TabsTrigger>
-            ))}
-          </TabsList>
-        </Tabs>
-      )}
-    </DataTable>
+    <div data-slot="data-table" className="w-full">
+      {/* Always shown, unlike DataTable's: a status tab with no rows keeps its tabs, search and filters. */}
+      <DataTableToolbar
+        table={table}
+        search={{ placeholder: "Search MID or merchant name" }}
+        filters={{ fields }}
+        // The standard Sort button, beside headings that sort the same one sort.
+        sort={sortFields}
+      >
+        {queueLevel && (
+          <Tabs value={tab} onValueChange={(v) => setTab(v as StatusTab)}>
+            <TabsList>
+              {TABS.map(([value, label]) => (
+                <TabsTrigger key={value} value={value} className="gap-1.5">
+                  {label}
+                  <CountBadge count={counts[value]} active={tab === value} />
+                </TabsTrigger>
+              ))}
+            </TabsList>
+          </Tabs>
+        )}
+      </DataTableToolbar>
+      <DataTableContent table={table} sort={sortFields} footer={<DataTablePagination table={table} />} />
+    </div>
   )
 }
