@@ -1,11 +1,12 @@
 "use client"
 
 import * as React from "react"
-import { BellRing, Ellipsis, Inbox, Pencil, Trash2 } from "lucide-react"
+import { Ellipsis, Inbox, Pencil, Settings, Trash2 } from "lucide-react"
 
-import { Avatar, AvatarFallback, Badge, Button, Textarea, toast } from "aperia-ds5"
+import { Avatar, AvatarFallback, Badge, Button, Separator, Textarea, toast } from "aperia-ds5"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "aperia-ds5"
 import { initials } from "aperia-ds5/format"
+import { cn } from "@/lib/utils"
 import { avatarColors } from "@/lib/avatar-colors"
 import { Card, CardContent, CardHeader, CardTitle, Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
@@ -114,26 +115,32 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
   )
 }
 
-/** One line of the Activity Log: "[Someone or System] did something.", the name in medium and the rest regular, then when,
- *  and the queue that alerted, the dispositions set or the note added. A person shows their picture; System, a bell. */
-function ActivityItem({ entry }: { entry: Activity }) {
+/** One line of the Activity Log, as a timeline: "[Someone or System] did something.", the name in medium and the rest
+ *  regular, then when, and the queue that alerted, the dispositions set or a deleted note, in full. A person shows their
+ *  picture; System, a gear. Under it a line runs to the entry's bottom edge (no bottom padding, so it reaches it), toward
+ *  the next entry; the last has none. */
+function ActivityItem({ entry, last }: { entry: Activity; last: boolean }) {
   const queue = entry.queueId ? getQueue(entry.queueId) : undefined
   return (
-    <Item>
-      {entry.actor ? (
-        <ItemMedia>
-          <Avatar colors={avatarColors(entry.actor)} label={entry.actor}>
+    <Item className={cn(!last && "pb-0")}>
+      {/* The picture's column stretches the entry's height, so the line under it can fill it. */}
+      <ItemMedia className="flex-col justify-start gap-2 group-has-data-[slot=item-description]/item:self-stretch">
+        {entry.actor ? (
+          // The same size as a note's avatar.
+          <Avatar size="lg" colors={avatarColors(entry.actor)} label={entry.actor}>
             <AvatarFallback>{initials(entry.actor)}</AvatarFallback>
           </Avatar>
-        </ItemMedia>
-      ) : (
-        // The bell in a muted circle the avatar's size, so every line's title starts on one edge.
-        <ItemMedia>
-          <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
-            <BellRing className="size-4" />
+        ) : (
+          // The gear in a muted circle the avatar's size, so every line's title starts on one edge.
+          <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
+            <Settings className="size-4" />
           </span>
-        </ItemMedia>
-      )}
+        )}
+        {/* The ds Separator stretches itself; centred, it runs under the picture's middle. It reaches on past the entry,
+            through the list's 16px gap and the next entry's 12px above its picture (10px padding and the picture's 2px
+            drop), to stop 8px above the next picture, as it starts 8px below this one: 16 + 12 − 8 = 20. */}
+        {!last && <Separator orientation="vertical" className="-mb-[20px] min-h-0 flex-1 data-vertical:self-center" />}
+      </ItemMedia>
       <ItemContent>
         <ItemTitle className="block font-normal">
           <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
@@ -153,10 +160,10 @@ function ActivityItem({ entry }: { entry: Activity }) {
             <span className="truncate">{queue.name}</span>
           </span>
         )}
-        {entry.detail && <span className="text-muted-foreground line-clamp-2 text-xs break-words">{entry.detail}</span>}
+        {entry.detail && <span className="text-muted-foreground text-xs break-words">{entry.detail}</span>}
         {/* Where a person did it, as on a note; System's alerts show their queue's logo instead. */}
         {entry.source && (
-          <Badge variant="secondary" className="mt-1">
+          <Badge variant="secondary">
             {entry.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}
           </Badge>
         )}
@@ -202,7 +209,7 @@ export function MerchantNotes({ mid }: { mid: string }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle>Notes and Activity</CardTitle>
+        <CardTitle>Notes and Activity Log</CardTitle>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         <Tabs value={tab} onValueChange={(v) => setTab(v as "notes" | "activity")}>
@@ -232,7 +239,14 @@ export function MerchantNotes({ mid }: { mid: string }) {
         {tab === "activity" && log.length === 0 && empty("No Activity")}
       </CardContent>
       {tab === "notes" && list.length > 0 && <ItemList items={list} render={(n) => <NoteItem mid={mid} note={n} />} />}
-      {tab === "activity" && log.length > 0 && <ItemList items={log} render={(a) => <ActivityItem entry={a} />} />}
+      {tab === "activity" && log.length > 0 && (
+        // A timeline: 16px between entries and no separators, the line under each picture joining them.
+        <ItemGroup className="gap-4">
+          {log.map((a, i) => (
+            <ActivityItem key={a.id} entry={a} last={i === log.length - 1} />
+          ))}
+        </ItemGroup>
+      )}
     </Card>
   )
 }

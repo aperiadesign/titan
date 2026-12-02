@@ -62,17 +62,17 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
       <PageHeader
         title="Queue Assignment"
         actions={
-          // Back to the queue's merchants, as the queue's page has Queue Assignment: the sidebar's Alerted Merchants icon.
+          // Back to the queue's merchants, named for the page it opens, as the queue's page has Queue Assignment; the sidebar's Alerted Merchants icon.
           <Button variant="outline" asChild>
             <Link href={reportHref(queueId)}>
               <Store data-icon="inline-start" />
-              View Alerted Merchants
+              Alerted Merchants
             </Link>
           </Button>
         }
         properties={[
           ["Status", <Badge key="status" className={greenBadge}>{a.status}</Badge>],
-          // A plain count: View Alerted Merchants, in the actions, opens them (one place for each action).
+          // A plain count: Alerted Merchants, in the actions, opens them (one place for each action).
           ["Alerted Merchants", <span key="alerted" className="tabular-nums">{alertsForQueue(queueId).length}</span>],
         ]}
       />
