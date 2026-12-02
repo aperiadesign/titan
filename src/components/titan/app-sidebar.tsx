@@ -100,7 +100,7 @@ export function AppSidebar() {
                   <Avatar colors={avatarColors(CURRENT_USER.name)}>
                     <AvatarFallback>{initials(CURRENT_USER.name)}</AvatarFallback>
                   </Avatar>
-                  <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left text-white/82 group-data-[collapsible=icon]:hidden">
+                  <div className="flex min-w-0 flex-1 flex-col gap-0.5 text-left group-data-[collapsible=icon]:hidden">
                     <span className="truncate text-sm leading-none font-semibold">{CURRENT_USER.name}</span>
                     <span className="truncate text-xs leading-none">{CURRENT_USER.email}</span>
                   </div>

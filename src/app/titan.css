@@ -35,14 +35,6 @@
   --avatar-7-foreground: #9a3412;
   --avatar-8: #ecfccb;
   --avatar-8-foreground: #3f6212;
-  /* Titan's sidebar sits on its gradient (below); the selected page is a white pill with primary text. */
-  --sidebar: transparent;
-  --sidebar-foreground: #fafafa;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: #0058cc;
-  --sidebar-accent: rgba(255, 255, 255, 0.08);
-  --sidebar-accent-foreground: #fafafa;
-  --sidebar-border: rgba(255, 255, 255, 0.12);
 }
 
 @theme inline {
@@ -63,12 +55,6 @@
   }
 }
 
-/* Titan's sidebar gradient. */
-.titan-sidebar-bg,
-[data-sidebar="sidebar"][data-mobile="true"] {
-  background: linear-gradient(180deg, #003a7a 0%, #002454 55%, #001a40 100%);
-}
-
 /* Toasts hug their content (Figma: Titan - 31) and stay right-aligned in the top-right stack. */
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"].titan-toast {
   width: fit-content;
@@ -79,13 +65,5 @@
   padding: 16px 17px;
   gap: 8px;
   font-size: 14px;
-  font-weight: 500;
-}
-
-/* Titan's selected page in the sidebar is a white pill with primary text. Set here, not as a className on
-   SidebarMenuButton, because a className there renders differently on the server and the client. */
-.titan-sidebar-bg [data-sidebar="menu-button"][data-active="true"] {
-  background-color: var(--sidebar-primary);
-  color: var(--sidebar-primary-foreground);
   font-weight: 500;
 }

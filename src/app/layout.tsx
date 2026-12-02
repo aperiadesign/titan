@@ -25,7 +25,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <body className={`${inter.variable} font-sans antialiased`} suppressHydrationWarning>
         <TitanProvider>
           <TooltipProvider>
-            <SidebarProvider className="titan-sidebar-bg h-svh min-h-0" style={{ "--sidebar-width": "16.5rem" } as React.CSSProperties}>
+            <SidebarProvider className="h-svh min-h-0" style={{ "--sidebar-width": "16.5rem" } as React.CSSProperties}>
               <AppSidebar />
               <AppMain>
                 <AppPane>

@@ -6,7 +6,11 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check:css": "node scripts/check-css.mjs",
+    "test:checks": "node --test scripts/*.test.mjs",
+    "check": "npm run lint && npm run check:css && npm run test:checks",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
     "aperia-ds5": "^0.4.2",
