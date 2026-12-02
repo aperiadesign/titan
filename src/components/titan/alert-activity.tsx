@@ -33,7 +33,7 @@ import {
 } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { STATUS_BADGE, STATUS_LABEL, StatusIcon } from "./badges"
-import { DqDetailsLink, OpenInVisionWeb, ParameterLink, QueueLink } from "./links"
+import { DqDetailsLink, OpenInVisionWeb, QueueLink } from "./links"
 import { WorkStatusBadge } from "./work-actions"
 import { Dispositions } from "./alert-grid"
 import { PersonName } from "./person"
@@ -279,11 +279,16 @@ export function AlertHistory({ merchant }: { merchant: Merchant }) {
         accessorFn: (r) => r.params[0] ?? "",
         header: "Parameter",
         meta: { cellClassName: "min-w-[120px]" },
-        // Opens DQ Details on this one parameter, with this alert's own date and kind.
-        cell: ({ row: { original: r } }) =>
-          r.params[0] ? (
-            <ParameterLink mid={merchant.mid} merchantName={merchant.name} queueId={r.queueId} code={r.params[0]} view={{ when: r.dateTime, kind: r.kind }} />
-          ) : null,
+        // As every parameters cell: the count, opening DQ Details on this alert's parameter, with its own date and kind.
+        cell: ({ row: { original: r } }) => (
+          <DqDetailsLink
+            mid={merchant.mid}
+            merchantName={merchant.name}
+            queueId={r.queueId}
+            codes={r.params}
+            view={{ codes: r.params, when: r.dateTime, kind: r.kind }}
+          />
+        ),
       },
       {
         id: "status",

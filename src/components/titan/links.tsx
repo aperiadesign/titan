@@ -92,37 +92,6 @@ export function DqDetailsLink({
 }
 
 /**
- * One parameter's code, in the link look, that opens DQ Details on just that parameter, for a row that holds a single
- * parameter (Alert History). A row with several shows them as a DqDetailsLink count instead.
- */
-export function ParameterLink({
-  mid,
-  merchantName,
-  queueId,
-  code,
-  view,
-}: {
-  mid: string
-  merchantName: string
-  queueId: string
-  code: string
-  view?: Omit<DqView, "codes">
-}) {
-  const { openDqDetails } = useTitan()
-  return (
-    <RecordLink asChild>
-      <button
-        type="button"
-        onClick={() => openDqDetails(mid, queueId, { ...view, codes: [code] })}
-        aria-label={`${code}, DQ Details for ${merchantName} in ${getQueue(queueId)?.name}`}
-      >
-        {code}
-      </button>
-    </RecordLink>
-  )
-}
-
-/**
  * A row's action for a VisionWeb queue's alert, worked in VisionWeb: an icon button that opens it there, named by its
  * tooltip and, for a screen reader, by its queue. A demo link until VisionWeb's address is known, as VW Risk Report is.
  */

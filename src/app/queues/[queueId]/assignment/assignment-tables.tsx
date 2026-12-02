@@ -7,8 +7,8 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "aperia-ds5"
 import type { SortField } from "aperia-ds5/list"
 import { HeaderSort, useHeadingSort } from "@/components/titan/heading-sort"
 import type { QueueSource } from "@/lib/data"
-import { parameterName, type DqAssignment } from "@/lib/dq-assignments"
-import { ParameterHelp } from "@/components/titan/parameter-help"
+import type { DqAssignment } from "@/lib/dq-assignments"
+import { ParameterCode } from "@/components/titan/parameter-help"
 import { greenBadge } from "./styles"
 
 /** A value with its grey second line, as every cell in the assignment tables shows it. */
@@ -96,15 +96,7 @@ export function ParametersTable({ parameters, source }: { parameters: DqAssignme
               {p.enabled ? <Badge className={greenBadge}>Yes</Badge> : <Badge variant="outline">No</Badge>}
             </TableCell>
             <TableCell>
-              <Two
-                main={
-                  <span className="inline-flex items-center gap-1.5">
-                    {p.code}
-                    <ParameterHelp code={p.code} />
-                  </span>
-                }
-                sub={parameterName(p.code)}
-              />
+              <ParameterCode code={p.code} />
             </TableCell>
             <TableCell>
               <Two main={p.indicator} sub={p.indicatorNote} />
