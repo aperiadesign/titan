@@ -245,17 +245,16 @@ export function MerchantDetail({ mid }: { mid: string }) {
           VisionWeb alerted on, in VisionWeb. */}
       <WorkLockBanner work={work} system={mcAlert ? "Mastercard" : "VisionWeb"} />
 
-      {/* A main column and a side column (8/4), each card at its own height: the MC Score, the alerts and the
-          transactions in the main column; the merchant's facts and its notes in the side column, a third of the width so
-          a phone number or an owner's name fits on its line. The columns share no row, so no card is stretched to
-          match another and none holds an empty band. */}
+      {/* A main column and a side column (9/3), each card at its own height: the MC Score, the alerts and the
+          transactions in the main column, wide so its tables show more; the merchant's facts and its notes in the side
+          column. The columns share no row, so no card is stretched to match another and none holds an empty band. */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @min-page-lg:grid-cols-12">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-8">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-9">
           <McScoreCard merchant={merchant} />
           <AlertStatusCard merchant={merchant} />
           <TransactionHistory merchant={merchant} />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-3">
           <MerchantInfoCard merchant={merchant} />
           <MerchantNotes mid={merchant.mid} />
         </div>

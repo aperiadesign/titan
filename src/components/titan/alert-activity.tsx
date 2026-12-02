@@ -123,6 +123,7 @@ export function AlertStatusGrid({ merchant }: { merchant: Merchant }) {
   // Each alert's work, read only: a Mastercard alert's is the merchant's work here, a VisionWeb alert's is VisionWeb's.
   const workOf = React.useCallback((a: MerchantAlert) => a.vwStatus ?? statuses[a.id], [statuses])
   const hasActions = all.some((a) => a.vwViolated)
+  // Short values hug their content (w-px, cells never wrap); Queue and Parameters take the width left over.
   const columns = React.useMemo<ColumnDef<DataTableFeatures, MerchantAlert>[]>(
     () => [
       {
@@ -130,47 +131,47 @@ export function AlertStatusGrid({ merchant }: { merchant: Merchant }) {
         accessorFn: (a) => STATUS_LABEL[workOf(a).status],
         sortFn: (x, y) => statusRank(workOf(x.original).status) - statusRank(workOf(y.original).status),
         header: "Work Status",
-        meta: { cellClassName: "min-w-[130px]" },
+        meta: { cellClassName: "w-px" },
         cell: ({ row }) => <WorkStatusBadge work={workOf(row.original)} />,
-      },
-      {
-        id: "disposition",
-        accessorFn: (a) => workOf(a).dispositions?.join(", ") ?? "",
-        header: "Disposition",
-        meta: { cellClassName: "min-w-[190px]" },
-        cell: ({ row }) => <Dispositions list={workOf(row.original).dispositions} label={queueName(row.original.queueId) || merchant.name} />,
-      },
-      {
-        id: "assignee",
-        accessorFn: (a) => workOf(a).assignee ?? "",
-        header: "Last Updated By",
-        meta: { cellClassName: "min-w-[160px]" },
-        cell: ({ row }) => <PersonName name={workOf(row.original).assignee} />,
-      },
-      { id: "report", accessorFn: () => REPORT_DATE, header: "Report Date", meta: { cellClassName: "min-w-[140px]" } },
-      {
-        id: "alerted",
-        accessorFn: (a) => `${REPORT_DATE} ${a.time}`,
-        sortFn: (x, y) => minutesOf(x.original.time) - minutesOf(y.original.time),
-        header: "Last Alerted",
-        meta: { cellClassName: "min-w-[200px]" },
       },
       {
         id: "queue",
         accessorFn: (a) => queueName(a.queueId),
         header: "Queue",
-        meta: { cellClassName: "min-w-[280px]" },
+        meta: { cellClassName: "min-w-[220px]" },
         cell: ({ row }) => <QueueLink queueId={row.original.queueId} />,
       },
       {
         id: "violated",
         accessorFn: (a) => (a.vwViolated ?? a.violated).join(", "),
         header: "Parameters",
-        meta: { cellClassName: "min-w-[200px]" },
+        meta: { cellClassName: "min-w-[160px]" },
         // The queue's parameters open its DQ Details: VisionWeb's read only, Mastercard's with Next Re-Alert.
         cell: ({ row }) => (
           <DqDetailsLink mid={merchant.mid} merchantName={merchant.name} queueId={row.original.queueId} codes={row.original.vwViolated ?? row.original.violated} />
         ),
+      },
+      {
+        id: "alerted",
+        accessorFn: (a) => `${REPORT_DATE} ${a.time}`,
+        sortFn: (x, y) => minutesOf(x.original.time) - minutesOf(y.original.time),
+        header: "Last Alerted",
+        meta: { cellClassName: "w-px" },
+      },
+      { id: "report", accessorFn: () => REPORT_DATE, header: "Report Date", meta: { cellClassName: "w-px" } },
+      {
+        id: "disposition",
+        accessorFn: (a) => workOf(a).dispositions?.join(", ") ?? "",
+        header: "Disposition",
+        meta: { cellClassName: "w-px" },
+        cell: ({ row }) => <Dispositions list={workOf(row.original).dispositions} label={queueName(row.original.queueId) || merchant.name} />,
+      },
+      {
+        id: "assignee",
+        accessorFn: (a) => workOf(a).assignee ?? "",
+        header: "Last Updated By",
+        meta: { cellClassName: "w-px" },
+        cell: ({ row }) => <PersonName name={workOf(row.original).assignee} />,
       },
       ...(hasActions ? [actionsColumn<MerchantAlert>((a) => (a.vwViolated ? <OpenInVisionWeb queueId={a.queueId} /> : null))] : []),
     ],
@@ -179,11 +180,11 @@ export function AlertStatusGrid({ merchant }: { merchant: Merchant }) {
   const filters = React.useMemo<FilterField<MerchantAlert>[]>(
     () => [
       { id: "status", label: "Work Status", type: "enum", options: STATUS_CHOICES, read: (a) => STATUS_LABEL[workOf(a).status] },
-      { id: "disposition", label: "Disposition", type: "enum", options: choices(DISPOSITIONS), read: (a) => workOf(a).dispositions ?? [] },
-      { id: "assignee", label: "Last Updated By", type: "text", read: (a) => workOf(a).assignee ?? "" },
       // Typed, never a list: more queues come.
       { id: "queue", label: "Queue", type: "text", read: (a) => queueName(a.queueId) },
       { id: "violated", label: "Parameters", type: "text", read: (a) => (a.vwViolated ?? a.violated).join(", ") },
+      { id: "disposition", label: "Disposition", type: "enum", options: choices(DISPOSITIONS), read: (a) => workOf(a).dispositions ?? [] },
+      { id: "assignee", label: "Last Updated By", type: "text", read: (a) => workOf(a).assignee ?? "" },
     ],
     [workOf]
   )
@@ -195,8 +196,8 @@ type Cycle = ReturnType<typeof merchantCyclesFor>[number]
 const CYCLE_COLUMNS: ColumnDef<DataTableFeatures, Cycle>[] = [
   // By the time of day, not the text: "12:06 PM" comes before "06:12 PM".
   { id: "time", accessorFn: (c) => c.time, sortFn: (x, y) => minutesOf(x.original.time) - minutesOf(y.original.time), header: "Time", meta: { cellClassName: "min-w-[110px]" } },
-  { id: "cycle", accessorFn: (c) => c.cycle, header: "MC File Cycle", meta: { cellClassName: "min-w-[150px]" } },
   { id: "queue", accessorFn: (c) => queueName(c.queueId), header: "Queue", meta: { cellClassName: "min-w-[280px]" }, cell: ({ row }) => <QueueLink queueId={row.original.queueId} /> },
+  { id: "cycle", accessorFn: (c) => c.cycle, header: "MC File Cycle", meta: { cellClassName: "min-w-[150px]" } },
   { id: "violated", accessorFn: (c) => c.violated.join(", "), header: "MC Parameters", meta: { cellClassName: "min-w-[180px]" } },
   { id: "score", accessorFn: (c) => c.score, header: "MC Score", meta: { align: "right", cellClassName: "min-w-[120px]" }, cell: ({ row }) => <span className="tabular-nums">{row.original.score}</span> },
 ]
