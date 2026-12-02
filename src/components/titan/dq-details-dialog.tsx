@@ -1,11 +1,8 @@
 "use client"
 
 import * as React from "react"
-import Link from "next/link"
 
-import { Badge, Button } from "aperia-ds5"
-import { Card, CardHeader } from "aperia-ds5"
-import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
+import { Button, Card } from "aperia-ds5"
 import {
   Dialog,
   DialogClose,
@@ -15,161 +12,136 @@ import {
   DialogHeader,
   DialogTitle,
 } from "aperia-ds5"
-import { Table, TableBody, TableCell, TableHeader, TableRow } from "aperia-ds5"
-import { RecordLink } from "aperia-ds5/data-table"
-import type { SortField } from "aperia-ds5/list"
-import { PARAMETERS, REPORT_DATE, alertsForMerchant, getMerchant, violatedParamsFor, vwParamsFor, type Merchant, type ViolatedParam, type VwParam } from "@/lib/data"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "aperia-ds5"
+import { REPORT_DATE, alertKind, allAlertsForMerchant, getMerchant, getQueue } from "@/lib/data"
+import { mcDqParameters, vwDqParameters, type DqParameter } from "@/lib/dq-checks"
 import { useTitan } from "@/lib/store"
+import { ResultBadge } from "./badges"
+import { ParameterHelp } from "./parameter-help"
 import { NoRows } from "./alert-activity"
-import { STATUS_BADGE, STATUS_LABEL, StatusIcon } from "./badges"
-import { useHeadingSort } from "./heading-sort"
-import { QueueLink } from "./links"
+import { QueueSourceLogo } from "./vw-logo"
 
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
+const Dash = () => <span className="text-muted-foreground">—</span>
+
+
+/** A value with its muted second line, such as a threshold and what it measures. */
+function Two({ main, sub }: { main: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <div className="flex flex-col gap-1">
-      <span className="text-muted-foreground text-xs">{label}</span>
-      <div className="text-sm">{children}</div>
-    </div>
+    <>
+      <div>{main}</div>
+      {sub && <div className="text-muted-foreground text-xs">{sub}</div>}
+    </>
   )
 }
 
-const VIOLATED_SORT: SortField<ViolatedParam>[] = [
-  { value: "parameter", label: "MC Signal", read: (r) => r.code },
-  { value: "configuration", label: "Configuration", read: (r) => r.configured },
-  { value: "actual", label: "Actual", read: (r) => r.actual },
-  { value: "next", label: "Next Re-Alert", read: (r) => r.nextReAlert ?? "" },
-]
-
-/** The parameters this detection queue alerted on, each with the queue's configuration for it. */
-function ViolatedParameters({ merchant, queueId }: { merchant: Merchant; queueId: string }) {
-  const all = React.useMemo(() => violatedParamsFor(merchant, queueId), [merchant, queueId])
-  const { sorted: rows, head } = useHeadingSort(all, VIOLATED_SORT)
-  if (rows.length === 0) return <NoRows title="No MC Signals" />
+/**
+ * The parameters that alerted, as the spec's Results tables read: a group row for each parameter (its code and name,
+ * what it catches on hover, and its setting with the days it covers), then a row for each check it was tested on. The
+ * headings do not sort, so each check stays under its parameter.
+ */
+function ChecksTable({ parameters, reAlerts }: { parameters: DqParameter[]; reAlerts: "next" | "visionweb" }) {
+  if (parameters.length === 0) return <NoRows title="No Parameters" />
+  const columns = 5
   return (
     <Table>
       <TableHeader>
         <TableRow>
-          {head("parameter")}
-          {head("configuration")}
-          {head("actual")}
-          {head("next")}
+          <TableHead>Check</TableHead>
+          <TableHead>Parameter Value</TableHead>
+          <TableHead>Actual</TableHead>
+          <TableHead>Result</TableHead>
+          {/* Mastercard: where the next re-alert is. VisionWeb: its re-alert indicator or threshold, as VisionWeb sets it. */}
+          <TableHead>{reAlerts === "next" ? "Next Re-Alert" : "Re-Alert"}</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {rows.map((r) => (
-          <TableRow key={r.code}>
-            <TableCell>
-              <div>{r.code}</div>
-              <div className="text-muted-foreground text-xs">{PARAMETERS[r.code].name}</div>
+      {parameters.map((p) => (
+        <TableBody key={p.code}>
+          {/* Data Table's group row: the muted fill, kept under the pointer. */}
+          <TableRow className="bg-muted hover:bg-muted">
+            <TableCell colSpan={columns} className="text-xs font-medium">
+              <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
+                <span className="inline-flex items-center gap-1.5">
+                  {p.code} · {p.name}
+                  <ParameterHelp code={p.code} />
+                </span>
+                {(p.setting || p.daysCovered) && (
+                  <span className="text-muted-foreground font-normal">
+                    {p.setting}
+                    {p.daysCovered && ` · ${p.daysCovered} days covered`}
+                  </span>
+                )}
+              </div>
             </TableCell>
-            <TableCell>{r.configured}</TableCell>
-            <TableCell>{r.actual}</TableCell>
-            <TableCell>{r.nextReAlert ?? <span className="text-muted-foreground">—</span>}</TableCell>
           </TableRow>
-        ))}
-      </TableBody>
+          {p.checks.map((c) => (
+            <TableRow key={c.label}>
+              <TableCell>{c.label}</TableCell>
+              <TableCell>
+                <Two main={c.configured} sub={c.configuredNote} />
+              </TableCell>
+              <TableCell>{c.actual}</TableCell>
+              <TableCell>
+                {/* Meeting a check is what alerts, so it reads as Violated, not as a pass. */}
+                <ResultBadge violated={c.meets} />
+              </TableCell>
+              <TableCell>{(reAlerts === "next" ? c.nextReAlert : c.reAlert) ?? <Dash />}</TableCell>
+            </TableRow>
+          ))}
+        </TableBody>
+      ))}
     </Table>
   )
 }
 
-const VW_SORT: SortField<VwParam>[] = [
-  { value: "parameter", label: "Parameter", read: (r) => r.code },
-  { value: "configuration", label: "Configuration", read: (r) => r.configured },
-  { value: "actual", label: "Actual", read: (r) => r.actual },
-]
-
-/** The VisionWeb parameters that alerted on the merchant, beside the queue's MC Signals. */
-function VisionWebParameters({ mid }: { mid: string }) {
-  const all = React.useMemo(() => vwParamsFor(mid), [mid])
-  const { sorted: rows, head } = useHeadingSort(all, VW_SORT)
-  if (rows.length === 0) return <NoRows title="No VW Parameters" />
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {head("parameter")}
-          {head("configuration")}
-          {head("actual")}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((r) => (
-          <TableRow key={r.code}>
-            <TableCell>
-              <div>{r.code}</div>
-              <div className="text-muted-foreground text-xs">{r.name}</div>
-            </TableCell>
-            <TableCell>{r.configured}</TableCell>
-            <TableCell>{r.actual}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-  )
-}
-
-/** Why the merchant alerted, in one card: the queue's MC Signals and VisionWeb's parameters as two tabs at its head, the
- *  chosen tab's table straight in the card. */
-function WhyCard({ merchant, queueId }: { merchant: Merchant; queueId: string }) {
-  const [tab, setTab] = React.useState<"mc" | "vw">("mc")
-  return (
-    <Card>
-      <CardHeader>
-        <Tabs value={tab} onValueChange={(v) => setTab(v as "mc" | "vw")}>
-          <TabsList>
-            <TabsTrigger value="mc">MC Signals</TabsTrigger>
-            <TabsTrigger value="vw">VW Parameters</TabsTrigger>
-          </TabsList>
-        </Tabs>
-      </CardHeader>
-      {tab === "mc" ? <ViolatedParameters merchant={merchant} queueId={queueId} /> : <VisionWebParameters mid={merchant.mid} />}
-    </Card>
-  )
-}
-
-/** DQ Details for one merchant in one detection queue: why the queue alerted, parameter by parameter. */
+/**
+ * DQ Details: why one queue alerted on one merchant, parameter by parameter. It opens from the alert's parameters in a
+ * row that already shows the merchant and its status, so it holds only the queue (its title, with its mark), one line
+ * naming the merchant and the alert, and the parameters table. A queue alerts on one system's parameters, so a
+ * Mastercard queue's lists Mastercard's, and a VisionWeb queue's VisionWeb's, read only.
+ */
 export function DqDetailsDialog() {
-  const { dqMid, dqQueueId, closeDqDetails, statuses } = useTitan()
+  const { dqMid, dqQueueId, closeDqDetails } = useTitan()
   const merchant = dqMid ? getMerchant(dqMid) : undefined
-  const alert = merchant && dqQueueId ? alertsForMerchant(merchant.mid).find((a) => a.queueId === dqQueueId) : undefined
-  const workStatus = alert ? statuses[alert.id].status : "unworked"
+  const alert = merchant && dqQueueId ? allAlertsForMerchant(merchant.mid).find((a) => a.queueId === dqQueueId) : undefined
+  const queue = alert ? getQueue(alert.queueId) : undefined
+  // Opening focuses Close, not the dialog's first control: that is a parameter's help mark, whose tooltip would open on
+  // its own and cover the table.
+  const closeRef = React.useRef<HTMLButtonElement>(null)
 
   return (
     <Dialog open={!!merchant && !!alert} onOpenChange={(o) => !o && closeDqDetails()}>
-      {merchant && alert && (
-        <DialogContent size="xl">
+      {merchant && alert && queue && (
+        <DialogContent
+          size="xl"
+          onOpenAutoFocus={(e) => {
+            e.preventDefault()
+            closeRef.current?.focus()
+          }}
+        >
           <DialogHeader>
-            <DialogTitle>DQ Details</DialogTitle>
-            <DialogDescription className="sr-only">MC signals for {merchant.name} in this queue</DialogDescription>
+            <DialogTitle className="flex items-center gap-2">
+              <QueueSourceLogo queue={queue} />
+              {queue.name}
+            </DialogTitle>
+            <DialogDescription>
+              {merchant.name} · {alertKind(alert)} · {REPORT_DATE} {alert.time}
+            </DialogDescription>
           </DialogHeader>
 
-          <div className="bg-muted grid gap-4 rounded-lg p-4 sm:grid-cols-3">
-            <Field label="Merchant Name">
-              <RecordLink asChild>
-                <Link href={`/merchants/${merchant.mid}`} onClick={closeDqDetails}>
-                  {merchant.name}
-                </Link>
-              </RecordLink>
-            </Field>
-            <Field label="MID">{merchant.mid}</Field>
-            <Field label="Queue">
-              <QueueLink queueId={alert.queueId} onClick={closeDqDetails} />
-            </Field>
-            <Field label="Work Status">
-              <Badge className={STATUS_BADGE[workStatus]}>
-                <StatusIcon status={workStatus} />
-                {STATUS_LABEL[workStatus]}
-              </Badge>
-            </Field>
-            <Field label="Last Alerted">{`${REPORT_DATE} ${alert.time}`}</Field>
-          </div>
-
-          <WhyCard key={`${merchant.mid}-${alert.queueId}`} merchant={merchant} queueId={alert.queueId} />
+          {/* Card: no header, as the dialog's title names the group. */}
+          <Card className="gap-0 py-0" key={`${merchant.mid}-${alert.queueId}`}>
+            {alert.vwViolated ? (
+              <ChecksTable parameters={vwDqParameters(alert)} reAlerts="visionweb" />
+            ) : (
+              <ChecksTable parameters={mcDqParameters(merchant, alert)} reAlerts="next" />
+            )}
+          </Card>
 
           <DialogFooter>
             <DialogClose asChild>
-              <Button variant="outline">Close</Button>
+              <Button ref={closeRef} variant="outline">
+                Close
+              </Button>
             </DialogClose>
           </DialogFooter>
         </DialogContent>

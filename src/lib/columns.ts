@@ -3,13 +3,16 @@ import type { Alert, Merchant, WorkStatus } from "./data"
 export type ViewScope = "queue" | "merchant"
 
 export type ColumnId =
+  | "workStatus"
   | "disposition"
+  | "assignee"
   | "mid"
   | "merchantName"
   | "queueName"
   | "mcc"
   | "violated"
   | "vwAlerts"
+  | "parameters"
   | "mcScore"
   | "mcBand"
   | "scoreDelta"
@@ -46,19 +49,27 @@ export interface ColumnDef {
 }
 
 export const COLUMNS: ColumnDef[] = [
-  { id: "disposition", label: "Disposition", locked: true, width: 150, minWidth: "min-w-[150px]", scopes: ["queue"] },
+  // A queue's merchant: where its work stands, how it was worked, and who holds it, as three columns.
+  { id: "workStatus", label: "Work Status", locked: true, width: 150, minWidth: "min-w-[150px]", scopes: ["queue"] },
   { id: "mid", label: "MID", locked: true, width: 160, minWidth: "min-w-[160px]" },
   { id: "merchantName", label: "Merchant Name", locked: true, width: 300, minWidth: "min-w-[300px]" },
-  { id: "queueName", label: "Queue", width: 280, minWidth: "min-w-[280px]", scopes: ["merchant"] },
+  { id: "disposition", label: "Disposition", width: 190, minWidth: "min-w-[190px]", scopes: ["queue"] },
+  { id: "assignee", label: "Last Updated By", width: 160, minWidth: "min-w-[160px]", scopes: ["queue"] },
+  // How many queues alerted on the merchant; the count opens a card that lists them.
+  { id: "queueName", label: "Queues", align: "right", width: 100, minWidth: "min-w-[100px]", scopes: ["merchant"] },
   { id: "mcc", label: "MCC", width: 90, minWidth: "min-w-[90px]" },
-  { id: "violated", label: "MC Signals", width: 190, minWidth: "min-w-[190px]" },
-  { id: "vwAlerts", label: "VW Parameters", width: 190, minWidth: "min-w-[190px]" },
+  { id: "violated", label: "MC Parameters", width: 190, minWidth: "min-w-[190px]", scopes: ["queue"] },
+  { id: "vwAlerts", label: "VW Parameters", width: 190, minWidth: "min-w-[190px]", scopes: ["queue"] },
+  // How many parameters alerted on the merchant, a count per system beside its mark; the count opens the list.
+  { id: "parameters", label: "Parameters", width: 150, minWidth: "min-w-[150px]", scopes: ["merchant"] },
   { id: "mcScore", label: "MC Score", code: "A1", align: "right", width: 120, minWidth: "min-w-[120px]" },
-  { id: "mcBand", label: "MC Band", header: "MC Band · P#C1", code: "P#C1", width: 160, minWidth: "min-w-[160px]" },
-  { id: "scoreDelta", label: "MC Score Δ", header: "MC Score Δ · P#C2", code: "P#C2", align: "right", width: 180, minWidth: "min-w-[180px]" },
-  { id: "newHigh", label: "MC New High", header: "MC New High · P#C7", code: "P#C7", align: "right", width: 180, minWidth: "min-w-[180px]" },
-  { id: "jump", label: "MC Jump", header: "MC Jump · P#C5", code: "P#C5", align: "right", width: 160, minWidth: "min-w-[160px]" },
-  { id: "volScore", label: "Vol %/MC Score Δ", header: "Vol % / Score Δ · P#C11", code: "P#C11", align: "right", width: 200, minWidth: "min-w-[200px]" },
+  // A Mastercard parameter's Actual Indicator, on a Mastercard queue only. On Alerted Merchants the value sits beside its code in
+  // Parameters, and filters still reach it.
+  { id: "mcBand", label: "MC Band", header: "MC Band · P#C1", code: "P#C1", width: 160, minWidth: "min-w-[160px]", scopes: ["queue"] },
+  { id: "scoreDelta", label: "MC Score Δ", header: "MC Score Δ · P#C2", code: "P#C2", align: "right", width: 180, minWidth: "min-w-[180px]", scopes: ["queue"] },
+  { id: "newHigh", label: "MC New High", header: "MC New High · P#C7", code: "P#C7", align: "right", width: 180, minWidth: "min-w-[180px]", scopes: ["queue"] },
+  { id: "jump", label: "MC Jump", header: "MC Jump · P#C5", code: "P#C5", align: "right", width: 160, minWidth: "min-w-[160px]", scopes: ["queue"] },
+  { id: "volScore", label: "Vol %/MC Score Δ", header: "Vol % / Score Δ · P#C11", code: "P#C11", align: "right", width: 200, minWidth: "min-w-[200px]", scopes: ["queue"] },
   { id: "netAmount", label: "Net Amount", code: "A23", align: "right", width: 160, minWidth: "min-w-[160px]" },
   { id: "history", label: "History", align: "right", width: 140, minWidth: "min-w-[140px]" },
   { id: "alertRealert", label: "Alert/Re-Alert", width: 150, minWidth: "min-w-[150px]" },
@@ -82,8 +93,11 @@ export const lockedColumns = (scope: ViewScope) => columnsForScope(scope).filter
 export const optionalColumns = (scope: ViewScope) => columnsForScope(scope).filter((c) => !c.locked)
 
 export const DEFAULT_VISIBLE: ColumnId[] = [
+  "disposition",
+  "assignee",
   "mcc",
   "queueName",
+  "parameters",
   "violated",
   "vwAlerts",
   "mcScore",
@@ -121,7 +135,10 @@ export interface Row {
   alert: Alert
   merchant: Merchant
   status: WorkStatus
-  statusNote?: string
+  /** Once Worked: how, one or more, such as "Contact Merchant" and "Hold Funds". */
+  dispositions?: string[]
+  /** Who holds the merchant in WIP, or worked it. */
+  assignee?: string
   /** In a one-row-per-merchant grid: every alert of the merchant, latest first. */
   alerts?: Alert[]
 }

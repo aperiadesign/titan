@@ -8,10 +8,9 @@ export function useRows(alerts: Alert[] = ALERTS): Row[] {
   const { statuses } = useTitan()
   return alerts.map((alert) => {
     const merchant = getMerchant(alert.mid)!
-    const s = statuses[alert.id]
-    // Per-alert note (e.g. "Re-alerted") only applies to the re-alert row when still unworked.
-    const statusNote = s.status === "unworked" ? (alert.kind === "Re-Alert" ? "Re-alerted" : undefined) : s.note
-    return { alert, merchant, status: s.status, statusNote }
+    // A VisionWeb queue's alert carries VisionWeb's work; a Mastercard alert, the merchant's work here.
+    const s = alert.vwStatus ?? statuses[alert.id]
+    return { alert, merchant, status: s.status, dispositions: s.dispositions, assignee: s.assignee }
   })
 }
 

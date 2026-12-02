@@ -4,6 +4,18 @@ import { VW_PARAMETER_LIST } from "./vw-parameters"
 
 export type WorkStatus = "unworked" | "wip" | "worked"
 
+/**
+ * Where a merchant's work stands, as three facts users read apart: its Work Status; its Dispositions, once Worked (one or
+ * more, such as "Contact Merchant" and "Hold Funds"); and its Assignee: who holds it in WIP, locked to them, or worked it.
+ */
+export interface WorkState {
+  status: WorkStatus
+  dispositions?: string[]
+  assignee?: string
+  /** When on the Report Date it was locked, in WIP, or worked, such as "12:20 PM". */
+  at?: string
+}
+
 export type ParamCode = "P#C1" | "P#C2" | "P#C5" | "P#C7" | "P#C11"
 
 export interface Parameter {
@@ -27,9 +39,18 @@ export interface Queue {
   name: string
   configuration: string
   effective: string
-  /** The network whose data powers the queue; a Mastercard queue shows the Mastercard mark before its name. */
-  poweredBy?: "Mastercard"
+  /**
+   * The system whose parameters trigger the queue. A Mastercard queue alerts on Mastercard's parameters and is worked here
+   * (its merchants take a disposition), and shows the Mastercard mark before its name. A VisionWeb queue alerts on
+   * VisionWeb's parameters and is worked in VisionWeb, so here it is view only.
+   */
+  source: QueueSource
 }
+
+export type QueueSource = "Mastercard" | "VisionWeb"
+
+/** Whether users work the queue's merchants here, setting each one's disposition: only a Mastercard queue's. */
+export const isWorkable = (queue: Queue | undefined) => queue?.source === "Mastercard"
 
 export const QUEUES: Queue[] = [
   {
@@ -37,21 +58,36 @@ export const QUEUES: Queue[] = [
     name: "DQ-Mastercard Default Monitoring",
     configuration: "DQ-MC-DEFAULT-001 v1.0",
     effective: "10/26/2026 12:00 AM",
-    poweredBy: "Mastercard",
+    source: "Mastercard",
   },
   {
     id: "mc-critical-band-watch",
     name: "DQ-MC Critical Band Watch",
     configuration: "DQ-MC-CRITICAL-002 v1.2",
     effective: "10/01/2026 12:00 AM",
-    poweredBy: "Mastercard",
+    source: "Mastercard",
   },
   {
     id: "new-and-ramping",
     name: "DQ-New and Ramping Merchants",
     configuration: "DQ-MC-RAMP-003 v2.0",
     effective: "09/15/2026 12:00 AM",
-    poweredBy: "Mastercard",
+    source: "Mastercard",
+  },
+  // VisionWeb's own queues (demo data): users see them here, and work them in VisionWeb.
+  {
+    id: "vw-volume-spike",
+    name: "Volume and Ticket Spike Review",
+    configuration: "VW-VOL-014 v3.1",
+    effective: "01/12/2026 12:00 AM",
+    source: "VisionWeb",
+  },
+  {
+    id: "vw-keyed-foreign",
+    name: "Keyed and Foreign Card Review",
+    configuration: "VW-KEY-022 v2.4",
+    effective: "03/02/2026 12:00 AM",
+    source: "VisionWeb",
   },
 ]
 
@@ -94,8 +130,9 @@ export interface Merchant {
   history90d: number
   paramActuals: ParamActual[]
   scoreStats: { label: string; stats: ScoreStats }[]
-  initialStatus: WorkStatus
-  statusNote?: string
+  /** Where the merchant's work stands as the demo opens, and when it was done: an alert that came in after `at` starts
+   * Unworked (the work did not cover it). */
+  initialWork: WorkState & { at?: string }
 }
 
 const periods = ["Trailing 24 Hours", "Prior 7 Days", "Prior 30 Days", "Prior 60 Days", "Prior 90 Days"]
@@ -142,7 +179,7 @@ export const MERCHANTS: Merchant[] = [
       [618, 709, 812],
       [552, 648, 731],
     ]),
-    initialStatus: "unworked",
+    initialWork: { status: "unworked" },
   },
   {
     mid: "492001902245",
@@ -181,8 +218,7 @@ export const MERCHANTS: Merchant[] = [
       [640, 709, 793],
       [612, 690, 793],
     ]),
-    initialStatus: "wip",
-    statusNote: "Locked by Marcus Lee",
+    initialWork: { status: "wip", assignee: "Marcus Lee", at: "06:20 PM" },
   },
   {
     mid: "492001655390",
@@ -221,8 +257,7 @@ export const MERCHANTS: Merchant[] = [
       [702, 755, 794],
       [690, 744, 794],
     ]),
-    initialStatus: "worked",
-    statusNote: "No Action by Marcus Lee",
+    initialWork: { status: "worked", dispositions: ["Cleared — No Action"], assignee: "Marcus Lee" },
   },
   {
     mid: "492002114068",
@@ -261,8 +296,8 @@ export const MERCHANTS: Merchant[] = [
       [560, 604, 675],
       [541, 590, 675],
     ]),
-    initialStatus: "unworked",
-    statusNote: "Re-alerted",
+    // Locked to the demo's user, Dana Ruiz: its page offers Unlock Merchant and Disposition.
+    initialWork: { status: "wip", assignee: "Dana Ruiz" },
   },
   {
     mid: "492002120931",
@@ -301,7 +336,216 @@ export const MERCHANTS: Merchant[] = [
       [630, 636, 642],
       [630, 636, 642],
     ]),
-    initialStatus: "unworked",
+    // Worked by Dana Ruiz, with two dispositions: its page offers Rework Merchant, to correct it.
+    initialWork: { status: "worked", dispositions: ["Contact Merchant", "Hold Funds"], assignee: "Dana Ruiz" },
+  },
+  // Alerted by VisionWeb's queues only (demo data): no Mastercard queue alerted on them.
+  {
+    mid: "492002233417",
+    name: "Pinecrest Home Furnishings",
+    dba: "Pinecrest Home",
+    mcc: "5712",
+    mccDescription: "Furniture, Home Furnishings and Equipment Stores",
+    client: "MVRK",
+    processor: "Repay",
+    boarded: "07/22/2021",
+    daysSinceBoarding: 1924,
+    mcScore: 512,
+    scoreDelta: 6,
+    mcNewHigh: 0,
+    mcJump: 9,
+    volumePct: 142,
+    netAmount: 18430.0,
+    avgNetTicket: 1228.67,
+    largestTxn: 6400,
+    mcHighToday: 515,
+    mcScore24hAvg: 509,
+    txnCount: 15,
+    feedHealth: "4 of 4",
+    history90d: 1,
+    paramActuals: [],
+    scoreStats: stats([
+      [503, 509, 515],
+      [488, 501, 522],
+      [470, 497, 530],
+      [462, 494, 528],
+      [455, 490, 531],
+    ]),
+    initialWork: { status: "unworked" },
+  },
+  {
+    mid: "492002309854",
+    name: "Brightline Travel Agency",
+    dba: "Brightline Travel",
+    mcc: "4722",
+    mccDescription: "Travel Agencies and Tour Operators",
+    client: "MVRK",
+    processor: "Repay",
+    boarded: "11/03/2025",
+    daysSinceBoarding: 359,
+    mcScore: 588,
+    scoreDelta: 14,
+    mcNewHigh: 4,
+    mcJump: 12,
+    volumePct: 64,
+    netAmount: 9275.4,
+    avgNetTicket: 843.22,
+    largestTxn: 3150,
+    mcHighToday: 590,
+    mcScore24hAvg: 581,
+    txnCount: 11,
+    feedHealth: "3 of 4",
+    history90d: 2,
+    paramActuals: [],
+    scoreStats: stats([
+      [574, 581, 590],
+      [552, 570, 596],
+      [540, 566, 601],
+      [528, 559, 598],
+      [519, 551, 588],
+    ]),
+    initialWork: { status: "unworked" },
+  },
+  // ---- More merchants for the work-a-merchant rule (demo data) ----
+  // Worked at 08:30 AM across its two morning Mastercard queues; a third queue alerted later, at 06:12 PM, so that alert
+  // starts Unworked and the merchant needs working again.
+  {
+    mid: "492002411208",
+    name: "Silverline Auto Parts",
+    dba: "Silverline Auto",
+    mcc: "5533",
+    mccDescription: "Automotive Parts and Accessories Stores",
+    client: "MVRK",
+    processor: "Repay",
+    boarded: "04/11/2026",
+    daysSinceBoarding: 200,
+    mcScore: 812,
+    scoreDelta: 33,
+    mcNewHigh: 24,
+    mcJump: 17,
+    volumePct: 22,
+    netAmount: 16120.4,
+    avgNetTicket: 212.11,
+    largestTxn: 3890,
+    mcHighToday: 812,
+    mcScore24hAvg: 801,
+    txnCount: 76,
+    feedHealth: "4 of 4",
+    history90d: 2,
+    paramActuals: [
+      { code: "P#C7", actual: "+24 points", nextReAlert: "at +34 points" },
+      { code: "P#C1", actual: "Critical band (812)", nextReAlert: null },
+    ],
+    scoreStats: stats([
+      [790, 801, 812],
+      [744, 772, 788],
+      [702, 741, 780],
+      [688, 725, 771],
+      [661, 703, 760],
+    ]),
+    initialWork: { status: "worked", dispositions: ["Cleared — No Action"], assignee: "Marcus Lee", at: "08:30 AM" },
+  },
+  // In progress with another analyst, across both its Mastercard queues.
+  {
+    mid: "492002418734",
+    name: "Copperleaf Café",
+    dba: "Copperleaf",
+    mcc: "5814",
+    mccDescription: "Fast Food Restaurants",
+    client: "MVRK",
+    processor: "Paysafe",
+    boarded: "06/30/2026",
+    daysSinceBoarding: 120,
+    mcScore: 655,
+    scoreDelta: 52,
+    mcNewHigh: 8,
+    mcJump: 12,
+    volumePct: 41,
+    netAmount: 5310.75,
+    avgNetTicket: 18.4,
+    largestTxn: 160,
+    mcHighToday: 655,
+    mcScore24hAvg: 640,
+    txnCount: 289,
+    feedHealth: "4 of 4",
+    history90d: 1,
+    paramActuals: [{ code: "P#C2", actual: "+52 points", nextReAlert: "at +67 points" }],
+    scoreStats: stats([
+      [628, 640, 655],
+      [590, 604, 622],
+      [571, 588, 610],
+      [560, 579, 602],
+      [548, 570, 598],
+    ]),
+    initialWork: { status: "wip", assignee: "Priya Shah", at: "12:20 PM" },
+  },
+  // Alerted by both systems: Unworked here; in VisionWeb, worked at 07:10 AM, before its second VisionWeb queue alerted.
+  {
+    mid: "492002420557",
+    name: "Northwind Electronics",
+    dba: "Northwind",
+    mcc: "5732",
+    mccDescription: "Electronics Stores",
+    client: "MVRK",
+    processor: "Repay",
+    boarded: "09/02/2023",
+    daysSinceBoarding: 1152,
+    mcScore: 705,
+    scoreDelta: 21,
+    mcNewHigh: 5,
+    mcJump: 38,
+    volumePct: 64,
+    netAmount: 27450.0,
+    avgNetTicket: 402.5,
+    largestTxn: 1850,
+    mcHighToday: 705,
+    mcScore24hAvg: 688,
+    txnCount: 68,
+    feedHealth: "4 of 4",
+    history90d: 2,
+    paramActuals: [{ code: "P#C5", actual: "+38 points", nextReAlert: "at +48 points" }],
+    scoreStats: stats([
+      [672, 688, 705],
+      [640, 661, 690],
+      [631, 655, 684],
+      [620, 649, 676],
+      [604, 638, 671],
+    ]),
+    initialWork: { status: "unworked" },
+  },
+  // Alerted only by VisionWeb, in two queues at the same time, held in WIP there.
+  {
+    mid: "492002431190",
+    name: "Bluebird Florist",
+    dba: "Bluebird Flowers",
+    mcc: "5992",
+    mccDescription: "Florists",
+    client: "MVRK",
+    processor: "Paysafe",
+    boarded: "02/14/2022",
+    daysSinceBoarding: 1717,
+    mcScore: 534,
+    scoreDelta: 9,
+    mcNewHigh: 0,
+    mcJump: 6,
+    volumePct: 88,
+    netAmount: 6210.0,
+    avgNetTicket: 64.69,
+    largestTxn: 420,
+    mcHighToday: 536,
+    mcScore24hAvg: 529,
+    txnCount: 96,
+    feedHealth: "4 of 4",
+    history90d: 0,
+    paramActuals: [],
+    scoreStats: stats([
+      [522, 529, 536],
+      [505, 518, 533],
+      [498, 515, 531],
+      [490, 511, 529],
+      [484, 506, 527],
+    ]),
+    initialWork: { status: "unworked" },
   },
 ]
 
@@ -316,6 +560,11 @@ export interface Alert {
   /** Per-parameter kind when it differs from the alert's own, e.g. a parameter re-alerting in a new alert. */
   paramKinds?: Partial<Record<ParamCode, "Alert" | "Re-Alert">>
   time: string
+  /** A VisionWeb queue's alert: the VisionWeb parameters that triggered it. Its `violated` (Mastercard's) is empty. */
+  vwViolated?: string[]
+  /** A VisionWeb queue's alert: its work as VisionWeb has it (the merchant's VisionWeb work, VW_WORK), shown here and
+   * changed only in VisionWeb. */
+  vwStatus?: WorkState
 }
 
 /**
@@ -340,18 +589,78 @@ export const ALERTS: Alert[] = [
   { id: "c1", queueId: "new-and-ramping", mid: "492001837716", violated: ["P#C1"], queueReason: "P#C1 · Band moved up into High or Critical", kind: "Alert", time: "06:12 PM" },
   { id: "c2", queueId: "new-and-ramping", mid: "492001902245", violated: ["P#C1"], queueReason: "P#C1 · Band moved up into High or Critical", kind: "Alert", time: "12:06 PM" },
   { id: "c3", queueId: "new-and-ramping", mid: "492002114068", violated: ["P#C11"], queueReason: "P#C11 · Volume +200% with MC Score +31", kind: "Alert", time: "12:06 PM" },
+  // Silverline: two queues at 06:07 AM (worked at 08:30 AM), then a third at 06:12 PM (after the work: Unworked).
+  { id: "d1", queueId: "mc-default-monitoring", mid: "492002411208", violated: ["P#C7"], queueReason: "P#C7 · New high 812, +24 above prior high", kind: "Alert", time: "06:07 AM" },
+  { id: "d2", queueId: "mc-critical-band-watch", mid: "492002411208", violated: ["P#C7"], queueReason: "P#C7 · Critical band, new high 812", kind: "Alert", time: "06:07 AM" },
+  { id: "d3", queueId: "new-and-ramping", mid: "492002411208", violated: ["P#C1"], queueReason: "P#C1 · Band moved up into Critical (812)", kind: "Alert", time: "06:12 PM" },
+  // Copperleaf: two queues at 12:06 PM, in WIP with Priya Shah since 12:20 PM.
+  { id: "d4", queueId: "mc-default-monitoring", mid: "492002418734", violated: ["P#C2"], queueReason: "P#C2 · Avg Score +52 vs. 30 days", kind: "Alert", time: "12:06 PM" },
+  { id: "d5", queueId: "new-and-ramping", mid: "492002418734", violated: ["P#C2"], queueReason: "P#C2 · Avg Score +52 vs. 30 days", kind: "Alert", time: "12:06 PM" },
+  // Northwind: one Mastercard queue, Unworked.
+  { id: "d6", queueId: "mc-default-monitoring", mid: "492002420557", violated: ["P#C5"], queueReason: "P#C5 · Single jump +38 on a $1,850 sale", kind: "Alert", time: "06:12 PM" },
   { id: "c4", queueId: "new-and-ramping", mid: "492002120931", violated: ["P#C1"], queueReason: "P#C1 · First MC Band on record is High (642)", kind: "Alert", time: "06:12 PM" },
 ]
 
 export const getMerchant = (mid: string) => MERCHANTS.find((m) => m.mid === mid)
 export const getQueue = (id: string) => QUEUES.find((q) => q.id === id)
 export const getAlert = (id: string) => ALERTS.find((a) => a.id === id)
-export const alertsForQueue = (queueId: string) => ALERTS.filter((a) => a.queueId === queueId)
+/**
+ * VisionWeb queues' alerts on the Report Date (demo data), each on the VisionWeb parameters that alerted on the merchant
+ * (`VW_ALERTS`), with the status VisionWeb has for it. Kept apart from `ALERTS`, the Mastercard alerts users work here.
+ */
+const VW_QUEUE_ALERTS_RAW: Alert[] = [
+  { id: "v1", queueId: "vw-volume-spike", mid: "492001837716", violated: [], vwViolated: ["P4"], queueReason: "P4 · Net amount 68% above the 90-day average", kind: "Alert", time: "06:00 AM" },
+  { id: "v2", queueId: "vw-volume-spike", mid: "492002114068", violated: [], vwViolated: ["P6"], queueReason: "P6 · Average ticket 248% above the 89-day average", kind: "Alert", time: "06:00 AM" },
+  { id: "v3", queueId: "vw-keyed-foreign", mid: "492001837716", violated: [], vwViolated: ["P8"], queueReason: "P8 · 74% of today's amount keyed", kind: "Alert", time: "06:00 AM" },
+  { id: "v5", queueId: "vw-volume-spike", mid: "492002233417", violated: [], vwViolated: ["P4"], queueReason: "P4 · Net amount 142% above the 90-day average", kind: "Alert", time: "12:00 PM" },
+  { id: "v6", queueId: "vw-keyed-foreign", mid: "492002309854", violated: [], vwViolated: ["P2", "P8"], queueReason: "P2 · P8 · Foreign and keyed transactions today", kind: "Alert", time: "12:00 PM" },
+  // Northwind: VisionWeb worked it at 07:10 AM, after its 06:00 AM alert and before its 12:00 PM one.
+  { id: "v7", queueId: "vw-volume-spike", mid: "492002420557", violated: [], vwViolated: ["P6"], queueReason: "P6 · Average ticket 260% above the 89-day average", kind: "Alert", time: "06:00 AM" },
+  { id: "v8", queueId: "vw-keyed-foreign", mid: "492002420557", violated: [], vwViolated: ["P8"], queueReason: "P8 · 61% of today's amount keyed", kind: "Alert", time: "12:00 PM" },
+  // Bluebird: two VisionWeb queues at 06:00 AM, both in VisionWeb's WIP.
+  { id: "v9", queueId: "vw-volume-spike", mid: "492002431190", violated: [], vwViolated: ["P4"], queueReason: "P4 · Net amount 88% above the 90-day average", kind: "Alert", time: "06:00 AM" },
+  { id: "v10", queueId: "vw-keyed-foreign", mid: "492002431190", violated: [], vwViolated: ["P2"], queueReason: "P2 · 15 foreign card transactions today", kind: "Alert", time: "06:00 AM" },
+  { id: "v4", queueId: "vw-keyed-foreign", mid: "492001902245", violated: [], vwViolated: ["P2"], queueReason: "P2 · 9 foreign card transactions today", kind: "Re-Alert", time: "06:00 AM" },
+]
+
+/**
+ * VisionWeb's work on each merchant (demo data), with when it was done. As in Titan, a merchant is worked, not one
+ * queue's alert: the work covers every VisionWeb alert on the merchant that came in before it, in every queue, and an
+ * alert that comes in later starts Unworked. Titan only shows this; it changes in VisionWeb.
+ */
+const VW_WORK: Record<string, WorkState & { at: string }> = {
+  // Harbor Lane: both its 06:00 AM alerts, worked together.
+  "492001837716": { status: "worked", dispositions: ["Cleared — No Action"], assignee: "Jordan Park", at: "06:40 AM" },
+  "492002233417": { status: "wip", assignee: "Jordan Park", at: "12:20 PM" },
+  // Northwind: two dispositions, as VisionWeb also gives a merchant one or more.
+  "492002420557": { status: "worked", dispositions: ["Contact Merchant", "Hold Funds"], assignee: "Jordan Park", at: "07:10 AM" },
+  "492002431190": { status: "wip", assignee: "Jordan Park", at: "06:30 AM" },
+}
+
+/** A VisionWeb alert's work: the merchant's VisionWeb work when the alert came in before it, otherwise Unworked. */
+const vwWorkFor = (a: Alert): WorkState => {
+  const work = VW_WORK[a.mid]
+  if (!work || minutesOf(a.time) > minutesOf(work.at)) return { status: "unworked" }
+  return { status: work.status, dispositions: work.dispositions, assignee: work.assignee, at: work.at }
+}
+
+export const VW_QUEUE_ALERTS: Alert[] = VW_QUEUE_ALERTS_RAW.map((a) => ({ ...a, vwStatus: vwWorkFor(a) }))
+
+/** Every queue's alerts, Mastercard's and VisionWeb's. */
+export const ALL_ALERTS: Alert[] = [...ALERTS, ...VW_QUEUE_ALERTS]
+
+export const alertsForQueue = (queueId: string) => ALL_ALERTS.filter((a) => a.queueId === queueId)
+
+/** Every queue's alerts on the merchant, Mastercard's and VisionWeb's. */
+export const allAlertsForMerchant = (mid: string) => ALL_ALERTS.filter((a) => a.mid === mid)
+/** The merchant's Mastercard alerts: the ones worked here. */
 export const alertsForMerchant = (mid: string) => ALERTS.filter((a) => a.mid === mid)
 
 export const paramKind = (a: Alert, code: ParamCode) => a.paramKinds?.[code] ?? a.kind
-/** An alert reads Re-Alert only when every parameter in it re-alerted. */
-export const alertKind = (a: Alert): "Alert" | "Re-Alert" => (a.violated.every((p) => paramKind(a, p) === "Re-Alert") ? "Re-Alert" : "Alert")
+/** An alert reads Re-Alert only when every parameter in it re-alerted. A VisionWeb alert has no Mastercard parameters,
+ * so it reads its own kind. */
+export const alertKind = (a: Alert): "Alert" | "Re-Alert" =>
+  a.vwViolated ? a.kind : a.violated.every((p) => paramKind(a, p) === "Re-Alert") ? "Re-Alert" : "Alert"
 
 // ---------- MC band ----------
 // Score Bands v1.0: Very Low 0–199 · Low 200–399 · Medium 400–599 · High 600–799 · Critical 800–999
@@ -394,7 +703,8 @@ export function cyclesFor(alert: Alert, merchant: Merchant): Cycle[] {
 export interface AlertHistoryRow {
   dateTime: string
   kind: "Alert" | "Re-Alert"
-  params: ParamCode[]
+  /** Mastercard's P#C parameters, or VisionWeb's P-codes on a VisionWeb queue's alert. */
+  params: string[]
   status: WorkStatus
   daysAgo: number
 }
@@ -416,77 +726,45 @@ export function alertHistoryFor(alert: Alert, merchant: Merchant, currentStatus:
 
 // ---------- VisionWeb alerts (demo data) ----------
 
-/** VisionWeb's parameters, P1 to P999 (no "#", unlike Mastercard's P#C signals), from VisionWeb's parameter list. */
+/** VisionWeb's parameters, P1 to P999 (no "#", unlike Mastercard's P#C parameters), from VisionWeb's parameter list. */
 export const VW_PARAMETERS = VW_PARAMETER_LIST
-
-/** How VisionWeb configures a parameter: its first-alert indicator, and its threshold when it has one. */
-export const vwConfiguration = (code: string) => {
-  const p = VW_PARAMETERS[code]
-  if (!p) return "—"
-  return p.threshold ? `Indicator ${p.indicator} · Threshold ${p.threshold}` : `Indicator ${p.indicator}`
-}
 
 /** The VisionWeb parameters that alerted on each merchant on the Report Date, with the merchant's actual value
  *  (demo data); a merchant left out has none. */
 const VW_ALERTS: Record<string, { code: string; actual: string }[]> = {
-  "492001837716": [{ code: "P4", actual: "68% · $3,120" }, { code: "P8", actual: "74% · $410" }],
-  "492001902245": [{ code: "P2", actual: "9 · $1,240" }],
+  "492001837716": [{ code: "P4", actual: "68% · $5,120" }, { code: "P8", actual: "74% · $410" }],
+  "492001902245": [{ code: "P2", actual: "12 · $1,240" }],
   "492002114068": [{ code: "P6", actual: "248% · $182" }, { code: "P199", actual: "1.42% · $6,310" }],
+  "492002233417": [{ code: "P4", actual: "142% · $18,430" }, { code: "P46", actual: "$24,800" }],
+  "492002309854": [{ code: "P2", actual: "14 · $2,870" }, { code: "P8", actual: "81% · $7,510" }],
+  "492002420557": [{ code: "P6", actual: "260% · $140" }, { code: "P8", actual: "61% · $95" }],
+  "492002431190": [{ code: "P4", actual: "88% · $6,200" }, { code: "P2", actual: "15 · $410" }],
 }
+
+/** The merchant's actual value on a VisionWeb parameter that alerted, such as "68% · $3,120". */
+export const vwActualFor = (mid: string, code: string) => VW_ALERTS[mid]?.find((a) => a.code === code)?.actual
 
 /** The codes of the VisionWeb parameters that alerted on the merchant. */
 export const vwAlertsFor = (mid: string): string[] => (VW_ALERTS[mid] ?? []).map((a) => a.code)
 
-export interface VwParam {
-  code: string
-  name: string
-  configured: string
-  actual: string
-}
-
-/** The VisionWeb parameters that alerted on the merchant, each with VisionWeb's configuration and the actual value. */
-export const vwParamsFor = (mid: string): VwParam[] =>
-  (VW_ALERTS[mid] ?? []).map((a) => ({ code: a.code, name: VW_PARAMETERS[a.code]?.name ?? a.code, configured: vwConfiguration(a.code), actual: a.actual }))
-
-// ---------- Merchant-level DQ details ----------
-
-/** A queue can configure a parameter differently from the default; only the differences are listed. */
-const QUEUE_PARAM_CONFIG: Partial<Record<string, Partial<Record<ParamCode, string>>>> = {
-  "mc-critical-band-watch": { "P#C1": "Moves up into Critical" },
-}
-
-export const configuredFor = (queueId: string, code: ParamCode) =>
-  QUEUE_PARAM_CONFIG[queueId]?.[code] ?? PARAMETERS[code].configured
+// ---------- Times ----------
 
 /** Minutes since midnight, for ordering "06:12 PM"-style times. */
-export const minutesOf = (time: string) => {
+export function minutesOf(time: string) {
   const [hms, ampm] = time.split(" ")
   const [h, m] = hms.split(":").map(Number)
   return ((h % 12) + (ampm === "PM" ? 12 : 0)) * 60 + m
 }
 
-export interface ViolatedParam {
-  code: ParamCode
-  /** How this detection queue configures the parameter. */
-  configured: string
-  actual: string
-  nextReAlert: string | null
-}
-
-/** The parameters one detection queue alerted on for the merchant, in parameter order, with that queue's configuration. */
-export function violatedParamsFor(merchant: Merchant, queueId: string): ViolatedParam[] {
-  const alert = alertsForMerchant(merchant.mid).find((a) => a.queueId === queueId)
-  if (!alert) return []
-  return PARAM_ORDER.filter((code) => alert.violated.includes(code)).map((code) => {
-    const p = merchant.paramActuals.find((x) => x.code === code)
-    return { code, configured: configuredFor(queueId, code), actual: p?.actual ?? "—", nextReAlert: p?.nextReAlert ?? null }
-  })
-}
-
 /** The merchant's latest alert today, as "MM/DD/YYYY hh:mm AM". */
+/** The day's last MC File Cycle, when the MC Score was last refreshed. */
+const LAST_MC_CYCLE = "06:12 PM"
+
+/** When the merchant's MC Score was read: its latest Mastercard alert, or for a merchant no Mastercard queue alerted
+ * on, the day's last MC File Cycle. */
 export function lastAlertedFor(mid: string): string {
   const latest = [...alertsForMerchant(mid)].sort((a, b) => minutesOf(b.time) - minutesOf(a.time))[0]
-  return latest ? `${REPORT_DATE} ${latest.time}` : "—"
+  return `${REPORT_DATE} ${latest?.time ?? LAST_MC_CYCLE}`
 }
 
 export type MerchantCycleRow = Cycle & { queueId: string }
@@ -529,6 +807,46 @@ export type MerchantAlertHistoryRow = AlertHistoryRow & { queueId: string }
  * show their queue's current status, earlier alerts today keep the status they had, earlier days show how they ended.
  */
 export function merchantAlertHistoryFor(merchant: Merchant, statusFor: (queueId: string) => WorkStatus): MerchantAlertHistoryRow[] {
+  return [...mcAlertHistoryFor(merchant, statusFor), ...vwAlertHistoryFor(merchant)].sort(
+    (a, b) => a.daysAgo - b.daysAgo || minutesOf(b.dateTime.slice(11)) - minutesOf(a.dateTime.slice(11))
+  )
+}
+
+/** Earlier VisionWeb alerts on the merchant (demo data): the same parameters, alerted and worked on earlier days. */
+const VW_PAST = [
+  { daysAgo: 21, date: "10/07/2026", time: "06:00 AM", kind: "Alert" as const },
+  { daysAgo: 64, date: "08/25/2026", time: "12:00 PM", kind: "Re-Alert" as const },
+  { daysAgo: 150, date: "05/31/2026", time: "06:00 AM", kind: "Alert" as const },
+]
+
+/** The merchant's VisionWeb alerts: today's, with the status VisionWeb has, and earlier ones that VisionWeb worked. */
+function vwAlertHistoryFor(merchant: Merchant): MerchantAlertHistoryRow[] {
+  const alerts = VW_QUEUE_ALERTS.filter((a) => a.mid === merchant.mid)
+  const today = alerts.flatMap((a) =>
+    (a.vwViolated ?? []).map((code) => ({
+      dateTime: `${REPORT_DATE} ${a.time}`,
+      queueId: a.queueId,
+      kind: a.kind,
+      params: [code],
+      status: a.vwStatus?.status ?? "unworked",
+      daysAgo: 0,
+    }))
+  )
+  const past = alerts.flatMap((a, i) =>
+    VW_PAST.slice(i % 2).map((p) => ({
+      dateTime: `${p.date} ${p.time}`,
+      queueId: a.queueId,
+      kind: p.kind,
+      params: [(a.vwViolated ?? [])[0]],
+      status: "worked" as const,
+      daysAgo: p.daysAgo,
+    }))
+  )
+  return [...today, ...past]
+}
+
+/** The merchant's Mastercard alerts, as worked here. */
+function mcAlertHistoryFor(merchant: Merchant, statusFor: (queueId: string) => WorkStatus): MerchantAlertHistoryRow[] {
   const alerts = alertsForMerchant(merchant.mid)
   if (!alerts.length) return []
   const row = (time: string, queueId: string, code: ParamCode, kind: "Alert" | "Re-Alert", status = statusFor(queueId)): MerchantAlertHistoryRow => ({
@@ -755,4 +1073,90 @@ export function formatTime(d: Date) {
 export function formatSigned(n: number, suffix = "") {
   if (n === 0) return `0${suffix}`
   return `${n > 0 ? "+" : ""}${n}${suffix}`
+}
+
+// ---------- Merchant information (VisionWeb) ----------
+
+/**
+ * VisionWeb's facts about a merchant, as its Risk Report shows them (demo data): its risk profile, and its account
+ * details. Titan shows them beside the MC Score, read only.
+ */
+export interface MerchantInfo {
+  riskProfile: {
+    watch: boolean
+    /** The merchant's status in VisionWeb, such as "In Review". */
+    status: string
+    profile: string
+    multiWatch: string
+    worked: number
+    parametersWorked: number
+    workedIn30Days?: number
+    classification?: string
+    multiplier?: string
+    riskLevel: string
+    /** VisionWeb's Risk Score, out of 100. */
+    riskScore: number
+  }
+  account: {
+    firstBatchAmount?: number
+    firstBatchDate?: string
+    lastBatch?: string
+    lastStatement?: string
+    sicMcc: string
+    owner?: string
+    phone?: string
+    address?: string
+    url?: string
+    advanceDepositPct?: string
+    reserveIndicator?: string
+    reserveTarget?: number
+  }
+}
+
+export const MERCHANT_INFO: Record<string, MerchantInfo> = {
+  "492001837716": {
+    riskProfile: { watch: true, status: "In Review", profile: "Restaurant", multiWatch: "ISO", worked: 4, parametersWorked: 6, workedIn30Days: 2, classification: "Standard", multiplier: "1.0", riskLevel: "High", riskScore: 82 },
+    account: { firstBatchAmount: 1240.5, firstBatchDate: "03/18/2024", lastBatch: "10/27/2026", lastStatement: "10/01/2026", sicMcc: "5812", owner: "Dana Whitfield", phone: "(402) 555-0148", address: "214 Harbor Ln, Papillion, NE 68046", url: "harborlanebistro.com", reserveIndicator: "No" },
+  },
+  "492001902245": {
+    riskProfile: { watch: true, status: "Open", profile: "Digital Goods", multiWatch: "ISO", worked: 7, parametersWorked: 11, workedIn30Days: 3, classification: "Elevated", multiplier: "1.5", riskLevel: "High", riskScore: 89 },
+    account: { firstBatchAmount: 310, firstBatchDate: "07/02/2025", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5816", owner: "Priya Nandakumar", phone: "(512) 555-0193", address: "88 Congress Ave, Austin, TX 78701", url: "apexdigitalgoods.com", advanceDepositPct: "15%", reserveIndicator: "Yes", reserveTarget: 25000 },
+  },
+  "492001655390": {
+    riskProfile: { watch: false, status: "Closed", profile: "Auto Service", multiWatch: "No", worked: 2, parametersWorked: 2, workedIn30Days: 1, classification: "Standard", riskLevel: "Medium", riskScore: 61 },
+    account: { firstBatchAmount: 2875.2, firstBatchDate: "11/23/2022", lastBatch: "10/27/2026", lastStatement: "10/01/2026", sicMcc: "7538", owner: "Luis Ortega", phone: "(614) 555-0127", address: "4410 Northgate Blvd, Columbus, OH 43229", reserveIndicator: "No" },
+  },
+  "492002114068": {
+    riskProfile: { watch: false, status: "Open", profile: "Health Retail", multiWatch: "No", worked: 1, parametersWorked: 1, riskLevel: "Medium", riskScore: 58 },
+    account: { firstBatchAmount: 640, firstBatchDate: "05/11/2026", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5499", phone: "(720) 555-0176", address: "1900 Wazee St, Denver, CO 80202", url: "lumenwellness.co", reserveIndicator: "No" },
+  },
+  "492002120931": {
+    // Boarded 28 days ago: little history yet.
+    riskProfile: { watch: true, status: "New", profile: "No-Profile", multiWatch: "No", worked: 0, parametersWorked: 0, riskLevel: "High", riskScore: 74 },
+    account: { firstBatchAmount: 4120, firstBatchDate: "10/02/2026", lastBatch: "10/27/2026", sicMcc: "7922", phone: "(305) 555-0102", address: "77 Biscayne Blvd, Miami, FL 33132", url: "coastlinetickets.com", advanceDepositPct: "25%", reserveIndicator: "Yes", reserveTarget: 50000 },
+  },
+  "492002233417": {
+    riskProfile: { watch: false, status: "In Review", profile: "Home Furnishings", multiWatch: "No", worked: 3, parametersWorked: 4, workedIn30Days: 1, classification: "Standard", multiplier: "1.0", riskLevel: "Medium", riskScore: 55 },
+    account: { firstBatchAmount: 5200, firstBatchDate: "07/26/2021", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5712", owner: "Grace Lindqvist", phone: "(503) 555-0161", address: "2311 Pinecrest Rd, Portland, OR 97205", url: "pinecresthome.com", reserveIndicator: "No" },
+  },
+  "492002411208": {
+    riskProfile: { watch: true, status: "Open", profile: "Auto Parts", multiWatch: "No", worked: 1, parametersWorked: 2, workedIn30Days: 1, classification: "Elevated", multiplier: "1.25", riskLevel: "High", riskScore: 79 },
+    account: { firstBatchAmount: 2210, firstBatchDate: "04/14/2026", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5533", owner: "Tomas Reyes", phone: "(214) 555-0172", address: "910 Elm St, Dallas, TX 75202", reserveIndicator: "No" },
+  },
+  "492002418734": {
+    riskProfile: { watch: false, status: "Open", profile: "Restaurant", multiWatch: "No", worked: 0, parametersWorked: 0, riskLevel: "Medium", riskScore: 52 },
+    account: { firstBatchAmount: 415.2, firstBatchDate: "07/03/2026", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5814", owner: "Ana Whitlock", phone: "(206) 555-0188", address: "1420 Pike St, Seattle, WA 98101", url: "copperleafcafe.com", reserveIndicator: "No" },
+  },
+  "492002420557": {
+    riskProfile: { watch: true, status: "In Review", profile: "Electronics", multiWatch: "ISO", worked: 5, parametersWorked: 7, workedIn30Days: 2, classification: "Elevated", multiplier: "1.5", riskLevel: "High", riskScore: 84 },
+    account: { firstBatchAmount: 6800, firstBatchDate: "09/05/2023", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5732", owner: "Wen Li", phone: "(408) 555-0154", address: "2200 Mission College Blvd, Santa Clara, CA 95054", url: "northwindelectronics.com", advanceDepositPct: "10%", reserveIndicator: "Yes", reserveTarget: 40000 },
+  },
+  "492002431190": {
+    riskProfile: { watch: false, status: "In Review", profile: "Florist", multiWatch: "No", worked: 2, parametersWorked: 2, workedIn30Days: 1, classification: "Standard", multiplier: "1.0", riskLevel: "Medium", riskScore: 63 },
+    account: { firstBatchAmount: 180, firstBatchDate: "02/16/2022", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5992", owner: "June Okafor", phone: "(617) 555-0119", address: "45 Charles St, Boston, MA 02114", url: "bluebirdflorist.com", reserveIndicator: "No" },
+  },
+  "492002309854": {
+    riskProfile: { watch: true, status: "Open", profile: "Travel", multiWatch: "ISO", worked: 2, parametersWorked: 3, workedIn30Days: 2, classification: "Elevated", multiplier: "1.25", riskLevel: "High", riskScore: 77 },
+    account: { firstBatchAmount: 980, firstBatchDate: "11/06/2025", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "4722", owner: "Marco Bellini", phone: "(212) 555-0139", address: "500 7th Ave, New York, NY 10018", url: "brightlinetravel.com", advanceDepositPct: "20%", reserveIndicator: "Yes", reserveTarget: 30000 },
+  },
 }

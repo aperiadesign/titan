@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation"
 
 import { AppContent, AppHeader } from "aperia-ds5"
 import { getQueue } from "@/lib/data"
-import { assignmentHref } from "@/lib/routes"
+import { reportHref } from "@/lib/routes"
 
 type Crumb = { label: string; href?: string }
 
@@ -15,11 +15,11 @@ type Crumb = { label: string; href?: string }
  */
 function crumbsFor(pathname: string): Crumb[] {
   const queues = { label: "Queues", href: "/queues" }
-  // A queue's Alerted Merchants sits under its queue, whose own page is the Queue Assignment.
-  const queueReport = pathname.match(/^\/queues\/([^/]+)$/)
-  if (queueReport) {
-    const queue = getQueue(queueReport[1])
-    return queue ? [queues, { label: queue.name, href: assignmentHref(queue.id) }] : [queues]
+  // A queue's page is its alerted merchants; its Queue Assignment sits under it.
+  const assignment = pathname.match(/^\/queues\/([^/]+)\/assignment$/)
+  if (assignment) {
+    const queue = getQueue(assignment[1])
+    return queue ? [queues, { label: queue.name, href: reportHref(queue.id) }] : [queues]
   }
   if (/^\/queues\/[^/]+/.test(pathname)) return [queues]
   if (/^\/merchants\/[^/]+/.test(pathname)) return [{ label: "Alerted Merchants", href: "/merchants" }]

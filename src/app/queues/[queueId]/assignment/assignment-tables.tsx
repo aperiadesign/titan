@@ -6,8 +6,9 @@ import { Badge } from "aperia-ds5"
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "aperia-ds5"
 import type { SortField } from "aperia-ds5/list"
 import { useHeadingSort } from "@/components/titan/heading-sort"
-import { PARAMETERS } from "@/lib/data"
-import type { DqAssignment } from "@/lib/dq-assignments"
+import type { QueueSource } from "@/lib/data"
+import { parameterName, type DqAssignment } from "@/lib/dq-assignments"
+import { ParameterHelp } from "@/components/titan/parameter-help"
 import { greenBadge } from "./styles"
 
 /** A value with its grey second line, as every cell in the assignment tables shows it. */
@@ -29,12 +30,14 @@ const FILTER_SORT: SortField<Filter>[] = [
   { value: "value", label: "Value", read: (f) => f.value },
 ]
 
-const PARAMETER_SORT: SortField<Parameter>[] = [
+/** The parameter columns, in the spec's terms (Mastercard Parameters): the parameter, named for the queue's source,
+ * then its Parameter Indicator, Parameter Threshold, Parameter Setting and re-alert increment. */
+const parameterSort = (source: QueueSource): SortField<Parameter>[] => [
   { value: "enabled", label: "Enabled", read: (p) => (p.enabled ? 0 : 1) },
-  { value: "parameter", label: "MC Signal", read: (p) => p.code },
-  { value: "indicator", label: "Signal Indicator", read: (p) => p.indicator },
-  { value: "threshold", label: "Signal Threshold", read: (p) => p.threshold?.value ?? "" },
-  { value: "settings", label: "Settings", read: (p) => p.settings },
+  { value: "parameter", label: source === "Mastercard" ? "MC Parameter" : "VW Parameter", read: (p) => p.code },
+  { value: "indicator", label: "Parameter Indicator", read: (p) => p.indicator },
+  { value: "threshold", label: "Parameter Threshold", read: (p) => p.threshold?.value ?? "" },
+  { value: "settings", label: "Parameter Setting", read: (p) => p.settings },
   { value: "reAlert", label: "Re-Alert Increment", read: (p) => p.reAlert },
 ]
 
@@ -66,8 +69,9 @@ export function FiltersTable({ filters }: { filters: DqAssignment["filters"] }) 
 }
 
 /** The assignment's parameters, straight in their card, sorted from the headings. */
-export function ParametersTable({ parameters }: { parameters: DqAssignment["parameters"] }) {
-  const { sorted, head } = useHeadingSort(parameters, PARAMETER_SORT)
+export function ParametersTable({ parameters, source }: { parameters: DqAssignment["parameters"]; source: QueueSource }) {
+  const fields = React.useMemo(() => parameterSort(source), [source])
+  const { sorted, head } = useHeadingSort(parameters, fields)
   return (
     <Table>
       <TableHeader>
@@ -87,7 +91,15 @@ export function ParametersTable({ parameters }: { parameters: DqAssignment["para
               {p.enabled ? <Badge className={greenBadge}>Yes</Badge> : <Badge variant="outline">No</Badge>}
             </TableCell>
             <TableCell>
-              <Two main={p.code} sub={PARAMETERS[p.code].name} />
+              <Two
+                main={
+                  <span className="inline-flex items-center gap-1.5">
+                    {p.code}
+                    <ParameterHelp code={p.code} />
+                  </span>
+                }
+                sub={parameterName(p.code)}
+              />
             </TableCell>
             <TableCell>
               <Two main={p.indicator} sub={p.indicatorNote} />

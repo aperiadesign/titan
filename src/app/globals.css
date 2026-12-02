@@ -3,3 +3,11 @@
 /* Tailwind scans the aperia-ds5 components for their utility classes. */
 @source "../../node_modules/aperia-ds5/dist";
 @import "./titan.css";
+
+/* TEMP: remove on aperia-ds5 0.4.3. A pinned table cell fades with its row on hover. In 0.4.2 the row fades its fill in
+   (transition-colors) while the pinned cell swaps its own opaque fill at once, so the two change out of step. ds5 fixed
+   it in the component (feat/v0.4 c326864); once Titan installs 0.4.3, delete this rule. */
+[data-slot="table-cell"][data-pinned="end"],
+[data-slot="table-head"][data-pinned="end"] {
+  @apply transition-colors;
+}

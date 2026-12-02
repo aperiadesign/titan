@@ -1,14 +1,14 @@
 import Link from "next/link"
 import { notFound } from "next/navigation"
 
-import { Badge } from "aperia-ds5"
+import { Store } from "lucide-react"
+
+import { Badge, Button } from "aperia-ds5"
 import { PageHeader } from "aperia-ds5"
-import { RecordLink } from "aperia-ds5/data-table"
 import { Card, CardContent, CardHeader, CardTitle } from "aperia-ds5"
 import { cn } from "@/lib/utils"
 import { QUEUES, alertsForQueue, getQueue } from "@/lib/data"
 import { reportHref } from "@/lib/routes"
-import { McLogo } from "@/components/titan/mc-logo"
 import { dqAssignmentFor } from "@/lib/dq-assignments"
 import { FiltersTable, ParametersTable } from "./assignment-tables"
 import { greenBadge } from "./styles"
@@ -38,28 +38,34 @@ function Section({ title, table, children }: { title: string; table?: boolean; c
   )
 }
 
-/** DQ Assignment detail: read only, exactly what the assignment's DMN upload defines (Aperia sets it up; no one edits it here). */
+/** A queue's Queue Assignment, its settings: read only, exactly what the assignment's DMN upload defines (Aperia sets
+ * it up; no one edits it here), or for a VisionWeb queue what VisionWeb sets. */
 export default async function DqAssignmentPage({ params }: { params: Promise<{ queueId: string }> }) {
   const { queueId } = await params
   const queue = getQueue(queueId)
   const a = dqAssignmentFor(queueId)
   if (!queue || !a) notFound()
   const enabled = a.parameters.filter((p) => p.enabled)
+  const mastercard = queue.source === "Mastercard"
 
   return (
     <>
+      {/* The queue's settings, under the queue's page: the breadcrumb names the queue, so the title names the page. */}
       <PageHeader
-        title={queue.name}
-        media={queue.poweredBy === "Mastercard" ? <McLogo className="h-8" /> : undefined}
+        title="Queue Assignment"
+        actions={
+          // Back to the queue's merchants, as the queue's page has Queue Assignment: the sidebar's Alerted Merchants icon.
+          <Button variant="outline" asChild>
+            <Link href={reportHref(queueId)}>
+              <Store data-icon="inline-start" />
+              View Alerted Merchants
+            </Link>
+          </Button>
+        }
         properties={[
           ["Status", <Badge key="status" className={greenBadge}>{a.status}</Badge>],
-          // The count opens the queue's Alerted Merchants.
-          [
-            "Alerted Merchants",
-            <RecordLink key="alerted" asChild>
-              <Link href={reportHref(queueId)}>{alertsForQueue(queueId).length}</Link>
-            </RecordLink>,
-          ],
+          // A plain count: View Alerted Merchants, in the actions, opens them (one place for each action).
+          ["Alerted Merchants", <span key="alerted" className="tabular-nums">{alertsForQueue(queueId).length}</span>],
         ]}
       />
 
@@ -76,14 +82,14 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
         <FiltersTable filters={a.filters} />
       </Section>
 
-      <Section title="MC Signals" table>
-        <ParametersTable parameters={a.parameters} />
+      <Section title={mastercard ? "MC Parameters" : "VW Parameters"} table>
+        <ParametersTable parameters={a.parameters} source={queue.source} />
       </Section>
 
       <Section title="Match Logic">
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
           <Field label="Match Logic">{a.matchLogic}</Field>
-          <Field label="Rule" className="md:col-span-3">Alert when any one enabled MC signal fires ({enabled.map((p) => p.code).join(", ")})</Field>
+          <Field label="Rule" className="md:col-span-3">Alert when any one enabled {mastercard ? "MC" : "VW"} parameter meets its Parameter Indicator ({enabled.map((p) => p.code).join(", ")})</Field>
         </div>
       </Section>
     </>

@@ -1,29 +1,85 @@
 "use client"
 
+import Link from "next/link"
 import { useSearchParams } from "next/navigation"
+import { ExternalLink, Eye, Settings2 } from "lucide-react"
 
+import { Badge, Button, PageHeader, Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { AlertGrid, type StatusTab } from "@/components/titan/alert-grid"
-import { QueueLink } from "@/components/titan/links"
-import { PageHeader } from "aperia-ds5"
+import { assignmentHref } from "@/components/titan/links"
+import { QueueSourceLogo } from "@/components/titan/vw-logo"
 import { QueueSummary } from "@/components/titan/queue-summary"
 import { ViewToolbar } from "@/components/titan/toolbar"
-import { alertsForQueue } from "@/lib/data"
+import { alertsForQueue, getQueue, isWorkable } from "@/lib/data"
 import { summarize, useRows } from "@/lib/use-rows"
 
 const TABS: StatusTab[] = ["all", "unworked", "wip", "worked"]
 
-/** One detection queue's Alerted Merchants report. */
+/**
+ * A detection queue's own page: its alerted merchants, with Queue Assignment (the queue's settings) in its header. A
+ * Mastercard queue is worked here; a VisionWeb queue is view only, as it is worked in VisionWeb.
+ */
 export function QueueDetail({ queueId }: { queueId: string }) {
+  const queue = getQueue(queueId)!
+  const workable = isWorkable(queue)
   const rows = useRows(alertsForQueue(queueId))
   const status = useSearchParams().get("status") as StatusTab | null
   const initialTab = status && TABS.includes(status) ? status : "all"
 
   return (
     <>
-      <PageHeader title="Alerted Merchants" properties={[["Queue", <QueueLink key="queue" queueId={queueId} />]]} />
+      <PageHeader
+        title={queue.name}
+        media={<QueueSourceLogo queue={queue} size="header" />}
+        subtitle={
+          workable ? (
+            `${queue.source} Queue`
+          ) : (
+            // Why nothing here can be changed, quietly beside the queue's kind: a badge, with the way out on hover or focus.
+            <span className="inline-flex items-center gap-2">
+              {queue.source} Queue
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Badge
+                    variant="outline"
+                    tabIndex={0}
+                    // The same edge as the outline button beside it (Queue Assignment): a soft shadow and a hairline ring.
+                    className="border-transparent shadow-sm ring-[0.5px] ring-input"
+                  >
+                    <Eye data-icon="inline-start" />
+                    View Only
+                  </Badge>
+                </TooltipTrigger>
+                <TooltipContent side="right">Set dispositions for this queue&apos;s merchants in VisionWeb.</TooltipContent>
+              </Tooltip>
+            </span>
+          )
+        }
+        actions={
+          <>
+            <Button variant="outline" asChild>
+              <Link href={assignmentHref(queueId)}>
+                {/* The same icon as Queue Assignment on each row of Queues. */}
+                <Settings2 data-icon="inline-start" />
+                Queue Assignment
+              </Link>
+            </Button>
+            {!workable && (
+              // A VisionWeb queue is worked in VisionWeb: the page's main action takes users there, last as the primary.
+              // A demo link, as VW Risk Report on the merchant page is.
+              <Button asChild>
+                <a href="#" onClick={(e) => e.preventDefault()} title="Opens this queue in VisionWeb">
+                  Open in VisionWeb
+                  <ExternalLink data-icon="inline-end" />
+                </a>
+              </Button>
+            )}
+          </>
+        }
+      />
       <ViewToolbar scope="queue" />
-      <QueueSummary s={summarize(rows)} />
-      <AlertGrid key={initialTab} rows={rows} scope="queue" initialTab={initialTab} />
+      <QueueSummary s={summarize(rows)} workable={workable} />
+      <AlertGrid key={initialTab} rows={rows} scope="queue" initialTab={initialTab} workable={workable} />
     </>
   )
 }

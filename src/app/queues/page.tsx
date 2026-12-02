@@ -1,34 +1,45 @@
 "use client"
 
 import Link from "next/link"
-import { Ellipsis } from "lucide-react"
+import { Ellipsis, Settings2 } from "lucide-react"
 
 import { Button, PageHeader } from "aperia-ds5"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
-import { DataTable, RecordLink, type ColumnDef, type DataTableFeatures } from "aperia-ds5/data-table"
+import { DataTable, type ColumnDef, type DataTableFeatures } from "aperia-ds5/data-table"
 import type { FilterField } from "aperia-ds5/list"
 import { cn } from "@/lib/utils"
-import { QueueName, assignmentHref, reportHref } from "@/components/titan/links"
+import { QueueLink, assignmentHref } from "@/components/titan/links"
 import { ReportDatePicker } from "@/components/titan/toolbar"
-import { QUEUES, alertsForQueue } from "@/lib/data"
+import { QUEUES, alertsForQueue, type QueueSource } from "@/lib/data"
 import { summarize, useRows } from "@/lib/use-rows"
 import { Amount } from "@/components/titan/numbers"
 
-type QueueRow = { id: string; name: string } & ReturnType<typeof summarize>
+type QueueRow = { id: string; name: string; source: QueueSource } & ReturnType<typeof summarize>
 
-/** A status count; a non-zero count is set in medium weight so the queues with work stand out. */
-function Count({ count }: { count: number }) {
-  return <span className={cn("tabular-nums", count > 0 && "font-medium")}>{count}</span>
+/** A status count; a non-zero count is set in medium weight so the queues with work stand out. A VisionWeb queue's
+ * counts are VisionWeb's statuses. */
+function Count({ count, suffix = "" }: { count: number; suffix?: string }) {
+  return <span className={cn("tabular-nums", !suffix && count > 0 && "font-medium")}>{count}{suffix}</span>
 }
 
-/** View Alerted Merchants, then the rest of the queue's actions behind More Actions. */
+/**
+ * The queue's actions (Data Table, a row's actions): Queue Assignment, the one used most, as an icon button, and the
+ * rest behind More Actions. The queue's name opens its alerted merchants.
+ */
 function QueueActions({ queue }: { queue: QueueRow }) {
   return (
     <div className="flex items-center justify-end gap-1">
-      <RecordLink asChild>
-        <Link href={reportHref(queue.id)}>View Alerted Merchants</Link>
-      </RecordLink>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant="ghost" size="icon-sm" asChild>
+            <Link href={assignmentHref(queue.id)} aria-label={`Queue Assignment, ${queue.name}`}>
+              <Settings2 />
+            </Link>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Queue Assignment</TooltipContent>
+      </Tooltip>
       <DropdownMenu>
         <Tooltip>
           <TooltipTrigger asChild>
@@ -41,9 +52,6 @@ function QueueActions({ queue }: { queue: QueueRow }) {
           <TooltipContent>More Actions</TooltipContent>
         </Tooltip>
         <DropdownMenuContent align="end">
-          <DropdownMenuItem asChild>
-            <Link href={assignmentHref(queue.id)}>Queue Assignment</Link>
-          </DropdownMenuItem>
           {/* Next Queue and Security Report get their own pages later; until then they lead nowhere. */}
           <DropdownMenuItem>Next Queue</DropdownMenuItem>
           <DropdownMenuItem>Security Report</DropdownMenuItem>
@@ -53,25 +61,24 @@ function QueueActions({ queue }: { queue: QueueRow }) {
   )
 }
 
-// Counts and amounts start at the largest, the order users read them in.
-const numeric = { sortDescFirst: true } as const
-
 const columns: ColumnDef<DataTableFeatures, QueueRow>[] = [
   {
     accessorKey: "name", meta: { cellClassName: "min-w-[250px]" },
     header: "Queue",
-    // Plain text: the queue's assignment opens from More Actions.
-    cell: ({ row }) => <QueueName queueId={row.original.id} />,
+    // The queue's name opens its alerted merchants.
+    cell: ({ row }) => <QueueLink queueId={row.original.id} />,
   },
-  { accessorKey: "total", meta: { align: "right", cellClassName: "min-w-[170px]" }, header: "Alerted Merchants", ...numeric, cell: ({ row }) => <span className="tabular-nums">{row.original.total}</span> },
-  { accessorKey: "unworked", meta: { align: "right", cellClassName: "min-w-[120px]" }, header: "Unworked", ...numeric, cell: ({ row }) => <Count count={row.original.unworked} /> },
-  { accessorKey: "wip", meta: { align: "right", cellClassName: "min-w-[90px]" }, header: "WIP", ...numeric, cell: ({ row }) => <Count count={row.original.wip} /> },
-  { accessorKey: "worked", meta: { align: "right", cellClassName: "min-w-[110px]" }, header: "Worked", ...numeric, cell: ({ row }) => <Count count={row.original.worked} /> },
-  { accessorKey: "pctWorked", meta: { align: "right", cellClassName: "min-w-[120px]" }, header: "% Worked", ...numeric, cell: ({ row }) => <span className="tabular-nums">{row.original.pctWorked}%</span> },
+  // Which system's parameters trigger the queue: a Mastercard queue is worked here, a VisionWeb queue in VisionWeb.
+  { accessorKey: "source", meta: { cellClassName: "min-w-[130px]" }, header: "Source" },
+  { accessorKey: "total", meta: { align: "right", cellClassName: "min-w-[170px]" }, header: "Alerted Merchants", cell: ({ row }) => <span className="tabular-nums">{row.original.total}</span> },
+  { accessorKey: "unworked", meta: { align: "right", cellClassName: "min-w-[120px]" }, header: "Unworked", cell: ({ row }) => <Count count={row.original.unworked} /> },
+  { accessorKey: "wip", meta: { align: "right", cellClassName: "min-w-[90px]" }, header: "WIP", cell: ({ row }) => <Count count={row.original.wip} /> },
+  { accessorKey: "worked", meta: { align: "right", cellClassName: "min-w-[110px]" }, header: "Worked", cell: ({ row }) => <Count count={row.original.worked} /> },
+  { accessorKey: "pctWorked", meta: { align: "right", cellClassName: "min-w-[120px]" }, header: "% Worked", cell: ({ row }) => <Count count={row.original.pctWorked} suffix="%" /> },
   {
     accessorKey: "netAmount", meta: { align: "right", cellClassName: "min-w-[180px]" },
     header: "Today's Net Amount",
-    ...numeric,
+   
     cell: ({ row }) => <Amount value={row.original.netAmount} />,
   },
   {
@@ -86,6 +93,7 @@ const columns: ColumnDef<DataTableFeatures, QueueRow>[] = [
 
 const filterFields: FilterField<QueueRow>[] = [
   { id: "name", label: "Queue", type: "text", read: (q) => q.name },
+  { id: "source", label: "Source", type: "enum", options: [{ value: "Mastercard", text: "Mastercard" }, { value: "VisionWeb", text: "VisionWeb" }], read: (q) => q.source },
   { id: "total", label: "Alerted Merchants", type: "number", read: (q) => q.total },
   { id: "unworked", label: "Unworked", type: "number", read: (q) => q.unworked },
   { id: "wip", label: "WIP", type: "number", read: (q) => q.wip },
@@ -95,11 +103,13 @@ const filterFields: FilterField<QueueRow>[] = [
 ]
 
 export default function QueueViewPage() {
-  const rows = useRows()
+  // Every queue's alerts, VisionWeb's too.
+  const rows = useRows(QUEUES.flatMap((q) => alertsForQueue(q.id)))
   const data: QueueRow[] = QUEUES.map((q) => ({
     id: q.id,
     name: q.name,
-    ...summarize(rows.filter((r) => alertsForQueue(q.id).some((a) => a.id === r.alert.id))),
+    source: q.source,
+    ...summarize(rows.filter((r) => r.alert.queueId === q.id)),
   }))
 
   return (
@@ -109,9 +119,10 @@ export default function QueueViewPage() {
       <DataTable
         columns={columns}
         data={data}
-        noun={["queue", "queues"]}
         search={{ placeholder: "Search queues", column: "name" }}
         filters={{ fields: filterFields }}
+        // The standard Sort button, beside headings that sort the same one sort.
+        sort
       />
     </>
   )
