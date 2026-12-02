@@ -227,13 +227,13 @@ export function MerchantDetail({ mid }: { mid: string }) {
         }
         properties={[
           // The merchant's work, first among its facts, read at a glance: its Work Status, with a lock while someone holds
-          // it, and how it was worked. Who holds it is the lock's and the banner's to say, so there is no Assignee. For a
-          // merchant only VisionWeb alerted on, it is VisionWeb's: Open in VisionWeb, the page's main action, says so.
+          // it. Who holds it is the lock's and the banner's to say, so there is no Assignee. Dispositions are each alert's
+          // outcome, so they are in Alert Status, per alert, not here. For a merchant only VisionWeb alerted on, it is
+          // VisionWeb's: Open in VisionWeb, the page's main action, says so.
           !!work && [
             "Work Status",
             <WorkStatusBadge key="work" work={work} />,
           ],
-          !!work?.dispositions?.length && ["Disposition", work.dispositions.join(", ")],
           ["MID", merchant.mid],
           // The code alone, to keep the header short: its category and the boarding date are in Account Details.
           ["MCC", merchant.mcc],
