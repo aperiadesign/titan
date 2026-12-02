@@ -1045,7 +1045,7 @@ export interface Activity {
   action: string
   /** A Work Status change: the old status and the new, ending the sentence "… from WIP to Worked." */
   change?: { from: string; to: string }
-  /** Under it: the dispositions set, or the note added. */
+  /** Under it: the dispositions set, or a deleted note's text (a note added or edited is read in the Notes tab). */
   detail?: string
   /** The queue that alerted. */
   queueId?: string
@@ -1102,7 +1102,7 @@ export function initialActivity(): Record<string, Activity[]> {
       work(m.initialWork, alerts.filter((a) => !a.vwViolated), "Titan", m.mid)
       work(VW_WORK[m.mid], alerts.filter((a) => a.vwViolated), "VisionWeb", `vw-${m.mid}`)
       for (const n of INITIAL_NOTES[m.mid] ?? [])
-        entries.push({ id: `nt-${n.id}`, dateTime: n.dateTime, actor: n.author, source: n.source, action: "added note.", detail: n.body })
+        entries.push({ id: `nt-${n.id}`, dateTime: n.dateTime, actor: n.author, source: n.source, action: "added note." })
       return [m.mid, entries.sort((a, b) => sortKeyOf(b.dateTime) - sortKeyOf(a.dateTime))]
     })
   )
