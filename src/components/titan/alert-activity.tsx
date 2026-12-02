@@ -6,14 +6,36 @@ import { Inbox } from "lucide-react"
 import { Badge, CardContent } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "aperia-ds5"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "aperia-ds5"
-import type { SortField } from "aperia-ds5/list"
-import { alertsForMerchant, getQueue, merchantAlertHistoryFor, merchantCyclesFor, type Merchant } from "@/lib/data"
+import type { FilterField } from "aperia-ds5/list"
+import {
+  DataTableContent,
+  DataTablePagination,
+  DataTableToolbar,
+  dataTableSortFields,
+  isDataTableEmpty,
+  useDataTable,
+  type ColumnDef,
+  type DataTableFeatures,
+  type RowData,
+} from "aperia-ds5/data-table"
+import {
+  DISPOSITIONS,
+  REPORT_DATE,
+  WORK_ORDER,
+  alertsForMerchant,
+  allAlertsForMerchant,
+  getQueue,
+  merchantAlertHistoryFor,
+  merchantCyclesFor,
+  minutesOf,
+  type Merchant,
+  type WorkStatus,
+} from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { STATUS_BADGE, STATUS_LABEL, StatusIcon } from "./badges"
-import { useHeadingSort } from "./heading-sort"
-import { OpenInVisionWeb, QueueLink } from "./links"
-import { GridFooter, usePaging } from "./grid-footer"
+import { DqDetailsLink, OpenInVisionWeb, QueueLink } from "./links"
+import { WorkStatusBadge } from "./work-actions"
+import { Dispositions } from "./alert-grid"
 
 /** An empty table's place in a card: an icon and "No [Items]". */
 export function NoRows({ title }: { title: string }) {
@@ -32,67 +54,171 @@ export function NoRows({ title }: { title: string }) {
 }
 
 const queueName = (id: string) => getQueue(id)?.name ?? ""
+const choices = (list: readonly string[]) => list.map((v) => ({ value: v, text: v }))
+const STATUS_CHOICES = WORK_ORDER.map((s) => ({ value: STATUS_LABEL[s], text: STATUS_LABEL[s] }))
+const statusRank = (s: WorkStatus) => WORK_ORDER.indexOf(s)
 
-type Cycle = ReturnType<typeof merchantCyclesFor>[number]
-type HistoryRow = ReturnType<typeof merchantAlertHistoryFor>[number]
+/** "10/28/2026 05:48 PM" as a Date, so a date sorts and filters by the moment, not the text. */
+const toDate = (text: string) => {
+  const [date, hm = "12:00", ap = "AM"] = text.split(" ")
+  const [mo, d, y] = date.split("/").map(Number)
+  const [h, m] = hm.split(":").map(Number)
+  return new Date(y, mo - 1, d, (h % 12) + (ap === "PM" ? 12 : 0), m)
+}
 
-const CYCLE_SORT: SortField<Cycle>[] = [
-  { value: "time", label: "Time", read: (r) => r.cycle },
-  { value: "cycle", label: "MC File Cycle", read: (r) => r.cycle },
-  { value: "queue", label: "Queue", read: (r) => queueName(r.queueId) },
-  { value: "violated", label: "MC Parameters", read: (r) => r.violated.join(",") },
-  { value: "score", label: "MC Score", read: (r) => r.score },
-]
-
-const HISTORY_SORT: SortField<HistoryRow>[] = [
-  { value: "date", label: "Date and Time", read: (r) => -r.daysAgo },
-  { value: "queue", label: "Queue", read: (r) => queueName(r.queueId) },
-  { value: "kind", label: "Alert/Re-Alert", read: (r) => r.kind },
-  { value: "params", label: "Parameter", read: (r) => r.params.join(",") },
-  { value: "status", label: "Work Status", read: (r) => r.status },
-]
-
-/** The merchant's cycles today that alerted, one row per cycle and detection queue, straight in its card. */
-export function TodaysCycles({ merchant }: { merchant: Merchant }) {
-  const all = React.useMemo(() => merchantCyclesFor(merchant), [merchant])
-  const { sorted, head } = useHeadingSort(all, CYCLE_SORT)
-  const { rows, pager } = usePaging(sorted)
-  if (sorted.length === 0) return <NoRows title="No Cycles" />
+/**
+ * One of the Alerts card's grids, as Transaction History is built: the list toolbar (search, Filter and Sort), the table
+ * with sorting headings (their ⇅ shows on hover, since Sort is there too), and its pager (Data Table in a titled card:
+ * DataTableToolbar, then DataTableContent with card={false} and DataTablePagination).
+ */
+function AlertsGrid<Row extends RowData>({
+  rows,
+  columns,
+  filters,
+  search,
+  empty,
+  controls,
+}: {
+  rows: Row[]
+  columns: ColumnDef<DataTableFeatures, Row>[]
+  filters: FilterField<Row>[]
+  search: string
+  empty: string
+  /** The grid's own control, such as Alert History's range: the toolbar's slot, on the right before Sort. */
+  controls?: React.ReactNode
+}) {
+  const table = useDataTable({ columns, data: rows })
+  const sortFields = dataTableSortFields(table)
+  if (rows.length === 0) return <NoRows title={empty} />
   return (
     <div className="flex flex-col">
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {head("time")}
-          {head("cycle")}
-          {head("queue")}
-          {head("violated")}
-          {head("score", "text-right")}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((c) => (
-          <TableRow key={`${c.cycle}-${c.queueId}`}>
-            <TableCell>{c.time}</TableCell>
-            <TableCell>{c.cycle}</TableCell>
-            <TableCell>
-              <QueueLink queueId={c.queueId} />
-            </TableCell>
-            <TableCell>{c.violated.join(", ")}</TableCell>
-            <TableCell className="text-right tabular-nums">{c.score}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-    <GridFooter {...pager} />
+      {!isDataTableEmpty(table) && (
+        <DataTableToolbar table={table} search={{ placeholder: search }} filters={{ fields: filters }} sort={sortFields} className="px-4 pt-4 pb-4">
+          {controls}
+        </DataTableToolbar>
+      )}
+      <DataTableContent table={table} sort={sortFields} card={false} empty={{ title: empty }} footer={<DataTablePagination table={table} />} />
     </div>
   )
+}
+
+/** A row's action, kept at the right edge (Data Table: a row's actions), only when some row has one. */
+const actionsColumn = <Row extends RowData>(action: (row: Row) => React.ReactNode): ColumnDef<DataTableFeatures, Row> => ({
+  id: "actions",
+  enableSorting: false,
+  header: () => <span className="sr-only">Actions</span>,
+  cell: ({ row }) => action(row.original),
+})
+
+type MerchantAlert = ReturnType<typeof allAlertsForMerchant>[number]
+
+/**
+ * The merchant's alert in each detection queue, Mastercard's and VisionWeb's, with its work and what it violated. A
+ * VisionWeb queue's alert is worked in VisionWeb: its status shows, and its row opens it there.
+ */
+export function AlertStatusGrid({ merchant }: { merchant: Merchant }) {
+  const { statuses } = useTitan()
+  const all = React.useMemo(() => allAlertsForMerchant(merchant.mid), [merchant.mid])
+  // Each alert's work, read only: a Mastercard alert's is the merchant's work here, a VisionWeb alert's is VisionWeb's.
+  const workOf = React.useCallback((a: MerchantAlert) => a.vwStatus ?? statuses[a.id], [statuses])
+  const hasActions = all.some((a) => a.vwViolated)
+  const columns = React.useMemo<ColumnDef<DataTableFeatures, MerchantAlert>[]>(
+    () => [
+      {
+        id: "status",
+        accessorFn: (a) => STATUS_LABEL[workOf(a).status],
+        sortFn: (x, y) => statusRank(workOf(x.original).status) - statusRank(workOf(y.original).status),
+        header: "Work Status",
+        meta: { cellClassName: "min-w-[130px]" },
+        cell: ({ row }) => <WorkStatusBadge work={workOf(row.original)} />,
+      },
+      {
+        id: "disposition",
+        accessorFn: (a) => workOf(a).dispositions?.join(", ") ?? "",
+        header: "Disposition",
+        meta: { cellClassName: "min-w-[190px]" },
+        cell: ({ row }) => <Dispositions list={workOf(row.original).dispositions} label={queueName(row.original.queueId) || merchant.name} />,
+      },
+      {
+        id: "assignee",
+        accessorFn: (a) => workOf(a).assignee ?? "",
+        header: "Last Updated By",
+        meta: { cellClassName: "min-w-[160px]" },
+        cell: ({ row }) => workOf(row.original).assignee ?? <span className="text-muted-foreground">—</span>,
+      },
+      { id: "report", accessorFn: () => REPORT_DATE, header: "Report Date", meta: { cellClassName: "min-w-[140px]" } },
+      {
+        id: "alerted",
+        accessorFn: (a) => `${REPORT_DATE} ${a.time}`,
+        sortFn: (x, y) => minutesOf(x.original.time) - minutesOf(y.original.time),
+        header: "Last Alerted",
+        meta: { cellClassName: "min-w-[200px]" },
+      },
+      {
+        id: "queue",
+        accessorFn: (a) => queueName(a.queueId),
+        header: "Queue",
+        meta: { cellClassName: "min-w-[280px]" },
+        cell: ({ row }) => <QueueLink queueId={row.original.queueId} />,
+      },
+      {
+        id: "violated",
+        accessorFn: (a) => (a.vwViolated ?? a.violated).join(", "),
+        header: "Parameters",
+        meta: { cellClassName: "min-w-[200px]" },
+        // The queue's parameters open its DQ Details: VisionWeb's read only, Mastercard's with Next Re-Alert.
+        cell: ({ row }) => (
+          <DqDetailsLink mid={merchant.mid} merchantName={merchant.name} queueId={row.original.queueId} codes={row.original.vwViolated ?? row.original.violated} />
+        ),
+      },
+      ...(hasActions ? [actionsColumn<MerchantAlert>((a) => (a.vwViolated ? <OpenInVisionWeb queueId={a.queueId} /> : null))] : []),
+    ],
+    [workOf, merchant, hasActions]
+  )
+  const filters = React.useMemo<FilterField<MerchantAlert>[]>(
+    () => [
+      { id: "status", label: "Work Status", type: "enum", options: STATUS_CHOICES, read: (a) => STATUS_LABEL[workOf(a).status] },
+      { id: "disposition", label: "Disposition", type: "enum", options: choices(DISPOSITIONS), read: (a) => workOf(a).dispositions ?? [] },
+      { id: "assignee", label: "Last Updated By", type: "text", read: (a) => workOf(a).assignee ?? "" },
+      // Typed, never a list: more queues come.
+      { id: "queue", label: "Queue", type: "text", read: (a) => queueName(a.queueId) },
+      { id: "violated", label: "Parameters", type: "text", read: (a) => (a.vwViolated ?? a.violated).join(", ") },
+    ],
+    [workOf]
+  )
+  return <AlertsGrid rows={all} columns={columns} filters={filters} search="Search queues or parameters" empty="No Alerts" />
+}
+
+type Cycle = ReturnType<typeof merchantCyclesFor>[number]
+
+const CYCLE_COLUMNS: ColumnDef<DataTableFeatures, Cycle>[] = [
+  // By the time of day, not the text: "12:06 PM" comes before "06:12 PM".
+  { id: "time", accessorFn: (c) => c.time, sortFn: (x, y) => minutesOf(x.original.time) - minutesOf(y.original.time), header: "Time", meta: { cellClassName: "min-w-[110px]" } },
+  { id: "cycle", accessorFn: (c) => c.cycle, header: "MC File Cycle", meta: { cellClassName: "min-w-[150px]" } },
+  { id: "queue", accessorFn: (c) => queueName(c.queueId), header: "Queue", meta: { cellClassName: "min-w-[280px]" }, cell: ({ row }) => <QueueLink queueId={row.original.queueId} /> },
+  { id: "violated", accessorFn: (c) => c.violated.join(", "), header: "MC Parameters", meta: { cellClassName: "min-w-[180px]" } },
+  { id: "score", accessorFn: (c) => c.score, header: "MC Score", meta: { align: "right", cellClassName: "min-w-[120px]" }, cell: ({ row }) => <span className="tabular-nums">{row.original.score}</span> },
+]
+
+/** The merchant's cycles today that alerted, one row per cycle and detection queue. */
+export function TodaysCycles({ merchant }: { merchant: Merchant }) {
+  const all = React.useMemo(() => merchantCyclesFor(merchant), [merchant])
+  const filters = React.useMemo<FilterField<Cycle>[]>(
+    () => [
+      { id: "cycle", label: "MC File Cycle", type: "enum", options: choices([...new Set(all.map((c) => c.cycle))].sort()), read: (c) => c.cycle },
+      { id: "queue", label: "Queue", type: "text", read: (c) => queueName(c.queueId) },
+      { id: "violated", label: "MC Parameters", type: "text", read: (c) => c.violated.join(", ") },
+      { id: "score", label: "MC Score", type: "number", read: (c) => c.score },
+    ],
+    [all]
+  )
+  return <AlertsGrid rows={all} columns={CYCLE_COLUMNS} filters={filters} search="Search queues or parameters" empty="No Cycles" />
 }
 
 export const RANGES = { "90": "Last 90 Days", "180": "Last 180 Days", "365": "Last 12 Months" } as const
 export type Range = keyof typeof RANGES
 
-/** Alert History's range, at the end of its card's header. */
+/** Alert History's range, the grid's own control in its toolbar's slot. */
 export function RangeSelect({ value, onChange }: { value: Range; onChange: (range: Range) => void }) {
   return (
     <Select value={value} onValueChange={(v) => onChange(v as Range)}>
@@ -110,66 +236,63 @@ export function RangeSelect({ value, onChange }: { value: Range; onChange: (rang
   )
 }
 
-/** The merchant's alerts and re-alerts over the range, one row per parameter, straight in its card. */
-export function AlertHistory({ merchant, range }: { merchant: Merchant; range: Range }) {
+type HistoryRow = ReturnType<typeof merchantAlertHistoryFor>[number]
+const isVisionWeb = (r: HistoryRow) => getQueue(r.queueId)?.source === "VisionWeb"
+
+/** The merchant's alerts and re-alerts over the range, one row per parameter. */
+export function AlertHistory({ merchant }: { merchant: Merchant }) {
   const { statuses } = useTitan()
-  // Built once per merchant and statuses, so the rows keep their identity and the page holds between renders.
+  const [range, setRange] = React.useState<Range>("90")
+  // Built once per merchant and statuses, so the rows keep their identity between renders.
   const all = React.useMemo(() => {
     const alerts = alertsForMerchant(merchant.mid)
     return merchantAlertHistoryFor(merchant, (queueId) => statuses[alerts.find((a) => a.queueId === queueId)!.id].status)
   }, [merchant, statuses])
   const inRange = React.useMemo(() => all.filter((r) => r.daysAgo <= Number(range)), [all, range])
-  const { sorted, head } = useHeadingSort(inRange, HISTORY_SORT)
-  const { rows, pager } = usePaging(sorted)
-  // The actions column only when a row in the range has an action (a VisionWeb alert's Open in VisionWeb), checked over
-  // every page, so it does not come and go as users page.
-  const isVisionWeb = (r: HistoryRow) => getQueue(r.queueId)?.source === "VisionWeb"
-  const hasActions = sorted.some(isVisionWeb)
-  if (sorted.length === 0) return <NoRows title="No Alerts" />
+  // The actions column only when a row in the range has an action, so it does not come and go as users page.
+  const hasActions = inRange.some(isVisionWeb)
+  const columns = React.useMemo<ColumnDef<DataTableFeatures, HistoryRow>[]>(
+    () => [
+      { id: "date", accessorFn: (r) => r.dateTime, sortFn: (x, y) => toDate(x.original.dateTime).getTime() - toDate(y.original.dateTime).getTime(), header: "Date and Time", meta: { cellClassName: "min-w-[190px]" } },
+      { id: "queue", accessorFn: (r) => queueName(r.queueId), header: "Queue", meta: { cellClassName: "min-w-[280px]" }, cell: ({ row }) => <QueueLink queueId={row.original.queueId} /> },
+      { id: "kind", accessorFn: (r) => r.kind, header: "Alert/Re-Alert", meta: { cellClassName: "min-w-[140px]" } },
+      { id: "params", accessorFn: (r) => r.params[0] ?? "", header: "Parameter", meta: { cellClassName: "min-w-[120px]" } },
+      {
+        id: "status",
+        accessorFn: (r) => STATUS_LABEL[r.status],
+        sortFn: (x, y) => statusRank(x.original.status) - statusRank(y.original.status),
+        header: "Work Status",
+        meta: { cellClassName: "min-w-[130px]" },
+        cell: ({ row }) => (
+          <Badge className={STATUS_BADGE[row.original.status]}>
+            <StatusIcon status={row.original.status} />
+            {STATUS_LABEL[row.original.status]}
+          </Badge>
+        ),
+      },
+      ...(hasActions ? [actionsColumn<HistoryRow>((r) => (isVisionWeb(r) ? <OpenInVisionWeb queueId={r.queueId} /> : null))] : []),
+    ],
+    [hasActions]
+  )
+  const filters = React.useMemo<FilterField<HistoryRow>[]>(
+    () => [
+      { id: "date", label: "Date and Time", type: "day", read: (r) => toDate(r.dateTime) },
+      { id: "queue", label: "Queue", type: "text", read: (r) => queueName(r.queueId) },
+      { id: "kind", label: "Alert/Re-Alert", type: "enum", options: choices(["Alert", "Re-Alert"]), read: (r) => r.kind },
+      { id: "params", label: "Parameter", type: "text", read: (r) => r.params[0] ?? "" },
+      { id: "status", label: "Work Status", type: "enum", options: STATUS_CHOICES, read: (r) => STATUS_LABEL[r.status] },
+    ],
+    []
+  )
   return (
-    <div className="flex flex-col">
-    <Table>
-      <TableHeader>
-        <TableRow>
-          {head("date")}
-          {head("queue")}
-          {head("kind")}
-          {head("params")}
-          {head("status")}
-          {/* The row's action, kept at the right edge, as on Alert Status. */}
-          {hasActions && (
-            <TableHead pinned="end">
-              <span className="sr-only">Actions</span>
-            </TableHead>
-          )}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((r) => (
-          <TableRow key={`${r.dateTime}-${r.queueId}-${r.params.join()}`}>
-            <TableCell>{r.dateTime}</TableCell>
-            <TableCell>
-              <QueueLink queueId={r.queueId} />
-            </TableCell>
-            <TableCell>{r.kind}</TableCell>
-            <TableCell>{r.params[0]}</TableCell>
-            <TableCell>
-              <Badge className={STATUS_BADGE[r.status]}>
-                <StatusIcon status={r.status} />
-                {STATUS_LABEL[r.status]}
-              </Badge>
-            </TableCell>
-            {hasActions && (
-              <TableCell pinned="end" className="text-right">
-                {/* A VisionWeb queue's alert is worked in VisionWeb; a Mastercard one is worked here. */}
-                {isVisionWeb(r) && <OpenInVisionWeb queueId={r.queueId} />}
-              </TableCell>
-            )}
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
-    <GridFooter {...pager} />
-    </div>
+    <AlertsGrid
+      key={range}
+      rows={inRange}
+      columns={columns}
+      filters={filters}
+      search="Search queues or parameters"
+      empty="No Alerts"
+      controls={<RangeSelect value={range} onChange={setRange} />}
+    />
   )
 }
