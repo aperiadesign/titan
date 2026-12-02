@@ -46,6 +46,7 @@ import { CountButton, DqDetailsLink, countOf, reportHref } from "./links"
 import { McLogo } from "./mc-logo"
 import { SourceLogo, VwLogo } from "./vw-logo"
 import { Amount, Signed } from "./numbers"
+import { PersonName } from "./person"
 
 export type StatusTab = "all" | WorkStatus
 
@@ -358,7 +359,7 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
     case "disposition":
       return <Dispositions list={row.dispositions} label={m.name} />
     case "assignee":
-      return row.assignee ?? <span className="text-muted-foreground">—</span>
+      return <PersonName name={row.assignee} />
     case "mid":
       return <span className="tabular-nums">{m.mid}</span>
     case "merchantName":

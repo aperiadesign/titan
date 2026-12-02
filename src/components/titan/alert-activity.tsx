@@ -36,6 +36,7 @@ import { STATUS_BADGE, STATUS_LABEL, StatusIcon } from "./badges"
 import { DqDetailsLink, OpenInVisionWeb, QueueLink } from "./links"
 import { WorkStatusBadge } from "./work-actions"
 import { Dispositions } from "./alert-grid"
+import { PersonName } from "./person"
 
 /** An empty table's place in a card: an icon and "No [Items]". */
 export function NoRows({ title }: { title: string }) {
@@ -144,7 +145,7 @@ export function AlertStatusGrid({ merchant }: { merchant: Merchant }) {
         accessorFn: (a) => workOf(a).assignee ?? "",
         header: "Last Updated By",
         meta: { cellClassName: "min-w-[160px]" },
-        cell: ({ row }) => workOf(row.original).assignee ?? <span className="text-muted-foreground">—</span>,
+        cell: ({ row }) => <PersonName name={workOf(row.original).assignee} />,
       },
       { id: "report", accessorFn: () => REPORT_DATE, header: "Report Date", meta: { cellClassName: "min-w-[140px]" } },
       {

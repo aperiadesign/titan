@@ -194,7 +194,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
       activity,
       notes,
       addNote: (mid, body, extra) => {
-        log(mid, { action: "added note.", detail: body })
+        log(mid, { action: "added note." })
         setNotes((p) => ({
           ...p,
           [mid]: [
@@ -211,7 +211,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
         }))
       },
       updateNote: (mid, id, body) => {
-        log(mid, { action: "edited note.", detail: body })
+        log(mid, { action: "edited note." })
         setNotes((p) => ({ ...p, [mid]: (p[mid] ?? []).map((n) => (n.id === id ? { ...n, body } : n)) }))
       },
       deleteNote: (mid, id) => {
