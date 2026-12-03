@@ -119,7 +119,7 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
  *  regular, then when, and the queue that alerted, the dispositions set or a deleted note, in full. A person shows their
  *  picture; System, a gear. Under it a line runs to the entry's bottom edge (no bottom padding, so it reaches it), toward
  *  the next entry; the last has none. */
-function ActivityItem({ entry, last }: { entry: Activity; last: boolean }) {
+export function ActivityItem({ entry, last }: { entry: Activity; last: boolean }) {
   const queue = entry.queueId ? getQueue(entry.queueId) : undefined
   return (
     <Item className={cn(!last && "pb-0")}>
@@ -142,16 +142,20 @@ function ActivityItem({ entry, last }: { entry: Activity; last: boolean }) {
         {!last && <Separator orientation="vertical" className="-mb-[20px] min-h-0 flex-1 data-vertical:self-center" />}
       </ItemMedia>
       <ItemContent>
+        {/* A sentence that wraps, not a one-line title: all of it in one span, as ItemTitle keeps loose text to one line
+            that ends in "…" (endWithEllipsis), which broke the line inside the actor's name. Raised with aperia-ds5. */}
         <ItemTitle className="block font-normal">
-          <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
-          {/* A status change's "from" and "to" step back, so the two statuses read first. */}
-          {entry.change ? (
-            <>
-              {" "}
-              <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
-              <span className="text-muted-foreground">to</span> {entry.change.to}.
-            </>
-          ) : null}
+          <span>
+            <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
+            {/* A status change's "from" and "to" step back, so the two statuses read first. */}
+            {entry.change ? (
+              <>
+                {" "}
+                <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
+                <span className="text-muted-foreground">to</span> {entry.change.to}.
+              </>
+            ) : null}
+          </span>
         </ItemTitle>
         <ItemDescription>{entry.dateTime}</ItemDescription>
         {queue && (

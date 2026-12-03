@@ -2,10 +2,10 @@ import type { Metadata } from "next"
 import { Inter } from "next/font/google"
 import "./globals.css"
 
-import { AppMain, AppPane, SidebarProvider } from "aperia-ds5"
+import { AppMain, SidebarProvider } from "aperia-ds5"
 import { Toaster } from "aperia-ds5"
 import { TooltipProvider } from "aperia-ds5"
-import { AppFrame } from "@/components/titan/app-frame"
+import { AppPanes } from "@/components/titan/app-panes"
 import { AppSidebar } from "@/components/titan/app-sidebar"
 import { DqDetailsDialog } from "@/components/titan/dq-details-dialog"
 import { TitanProvider } from "@/lib/store"
@@ -30,9 +30,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
             <SidebarProvider className="h-svh min-h-0" style={{ "--sidebar-width": "16.5rem" } as React.CSSProperties}>
               <AppSidebar />
               <AppMain>
-                <AppPane>
-                  <AppFrame>{children}</AppFrame>
-                </AppPane>
+                <AppPanes>{children}</AppPanes>
               </AppMain>
             </SidebarProvider>
             <DqDetailsDialog />

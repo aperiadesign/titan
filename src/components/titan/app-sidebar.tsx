@@ -93,9 +93,11 @@ export function AppSidebar() {
           <SidebarMenuItem>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
+                {/* Collapsed, the button is the nav buttons' size (32px) and the avatar fills it, so it sits on their
+                    centre line. A temporary fix: raised with aperia-ds5, whose collapsed account button is left to apps. */}
                 <SidebarMenuButton
                   size="lg"
-                  className="data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-12! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-2!"
+                  className="data-[state=open]:bg-sidebar-accent group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:p-0!"
                 >
                   <Avatar colors={avatarColors(CURRENT_USER.name)}>
                     <AvatarFallback>{initials(CURRENT_USER.name)}</AvatarFallback>

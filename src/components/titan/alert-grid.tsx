@@ -183,6 +183,8 @@ function sortValue(row: Row, id: ColumnId): string | number {
       return m.mcScore24hAvg
     case "txnCount":
       return m.txnCount
+    case "openCases":
+      return row.openCases
   }
 }
 
@@ -453,6 +455,9 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
       return m.mcScore24hAvg
     case "txnCount":
       return m.txnCount
+    case "openCases":
+      // A plain number, 0 included: no open case is a fact, not a missing value.
+      return <span className="tabular-nums">{row.openCases}</span>
   }
 }
 
@@ -460,7 +465,7 @@ const BANDS: McBand[] = ["Critical", "High", "Medium", "Low", "Very Low"]
 
 const NUMERIC: ColumnId[] = [
   "mcScore", "scoreDelta", "newHigh", "jump", "volScore", "netAmount", "history", "avgNetTicket",
-  "daysSinceBoarding", "largestTxn", "mcHighToday", "mcScore24hAvg", "txnCount",
+  "daysSinceBoarding", "largestTxn", "mcHighToday", "mcScore24hAvg", "txnCount", "openCases",
 ]
 const MONEY: ColumnId[] = ["netAmount", "avgNetTicket", "largestTxn"]
 

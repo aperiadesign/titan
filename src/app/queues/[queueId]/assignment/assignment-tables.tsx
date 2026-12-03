@@ -9,7 +9,7 @@ import { HeaderSort, useHeadingSort } from "@/components/titan/heading-sort"
 import type { QueueSource } from "@/lib/data"
 import type { DqAssignment } from "@/lib/dq-assignments"
 import { ParameterCode } from "@/components/titan/parameter-help"
-import { greenBadge } from "./styles"
+import { ON_BADGE } from "@/components/titan/badges"
 
 /** A value with its grey second line, as every cell in the assignment tables shows it. */
 function Two({ main, sub }: { main: React.ReactNode; sub?: React.ReactNode }) {
@@ -93,7 +93,7 @@ export function ParametersTable({ parameters, source }: { parameters: DqAssignme
         {sorted.map((p) => (
           <TableRow key={p.code}>
             <TableCell>
-              {p.enabled ? <Badge className={greenBadge}>Yes</Badge> : <Badge variant="outline">No</Badge>}
+              {p.enabled ? <Badge className={ON_BADGE}>Yes</Badge> : <Badge variant="outline">No</Badge>}
             </TableCell>
             <TableCell>
               <ParameterCode code={p.code} />

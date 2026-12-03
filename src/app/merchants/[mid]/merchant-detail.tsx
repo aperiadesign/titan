@@ -22,6 +22,7 @@ import { WorkActions, WorkLockBanner, WorkStatusBadge } from "@/components/titan
 import { McScoreCard } from "@/components/titan/mc-score-card"
 import { MerchantInfoCard } from "@/components/titan/merchant-info-card"
 import { MerchantNotes } from "@/components/titan/merchant-notes"
+import { MerchantCases } from "@/components/titan/merchant-cases"
 import { AlertHistory, AlertStatusGrid, TodaysCycles } from "@/components/titan/alert-activity"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { useTitan } from "@/lib/store"
@@ -47,7 +48,7 @@ type AlertTab = "status" | "cycles" | "history"
 function AlertStatusCard({ merchant }: { merchant: Merchant }) {
   const [tab, setTab] = React.useState<AlertTab>("status")
   return (
-    // No gap of the card's own between its parts, as Transaction History: each grid's toolbar holds its own space.
+    // No gap of the card's own between its parts: each grid's toolbar holds its own space.
     <Card className="gap-0">
       <CardHeader>
         <CardTitle>Alerts</CardTitle>
@@ -126,10 +127,9 @@ const TXN_COLUMNS: ColumnDef<DataTableFeatures, Txn>[] = [
 ]
 
 /**
- * The merchant's transactions, a long list analysts search and narrow: a titled card holding the list toolbar (search,
- * Filter and Sort), the table with sorting headings, and its pager (Data Table: a list in a titled card is a Card with
- * its CardHeader title, then DataTableToolbar, then DataTableContent with card={false} and DataTablePagination as its
- * footer).
+ * The merchant's transactions, a long list analysts search and narrow: the list toolbar (search, Filter and Sort), the
+ * table with sorting headings, and its pager (Data Table: DataTableToolbar, then DataTableContent with card={false} and
+ * DataTablePagination as its footer). A tab's body in Cases and Transactions: no card of its own.
  */
 function TransactionHistory({ merchant }: { merchant: Merchant }) {
   const all = React.useMemo(() => transactionsFor(merchant), [merchant])
@@ -152,12 +152,7 @@ function TransactionHistory({ merchant }: { merchant: Merchant }) {
   )
   const sortFields = dataTableSortFields(table)
   return (
-    // No gap of the card's own between its parts: the toolbar holds the 16px under the title and over the headings, and
-    // the table runs straight into its pager.
-    <Card className="gap-0">
-      <CardHeader>
-        <CardTitle>Transaction History</CardTitle>
-      </CardHeader>
+    <div className="flex flex-col">
       {!isDataTableEmpty(table) && (
         <DataTableToolbar
           table={table}
@@ -174,6 +169,33 @@ function TransactionHistory({ merchant }: { merchant: Merchant }) {
         empty={{ title: "No Transactions" }}
         footer={<DataTablePagination table={table} />}
       />
+    </div>
+  )
+}
+
+type RecordTab = "cases" | "transactions"
+
+/**
+ * The merchant's cases and its transactions in one card, as Alerts holds its three lists: the tabs under the title
+ * (Card: tabs go inside the card), the chosen tab's list straight in the card to its edges. Cases opens first.
+ */
+function CasesAndTransactionsCard({ merchant }: { merchant: Merchant }) {
+  const [tab, setTab] = React.useState<RecordTab>("cases")
+  return (
+    // No gap of the card's own between its parts, as Alerts: each list's toolbar holds its own space.
+    <Card className="gap-0">
+      <CardHeader>
+        <CardTitle>Cases and Transactions</CardTitle>
+      </CardHeader>
+      <CardContent className="pt-4">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as RecordTab)}>
+          <TabsList>
+            <TabsTrigger value="cases">Cases</TabsTrigger>
+            <TabsTrigger value="transactions">Transaction History</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </CardContent>
+      {tab === "cases" ? <MerchantCases mid={merchant.mid} /> : <TransactionHistory merchant={merchant} />}
     </Card>
   )
 }
@@ -252,7 +274,8 @@ export function MerchantDetail({ mid }: { mid: string }) {
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-9">
           <McScoreCard merchant={merchant} />
           <AlertStatusCard merchant={merchant} />
-          <TransactionHistory merchant={merchant} />
+          {/* The merchant's cases and its transactions, a tab each, under its alerts. */}
+          <CasesAndTransactionsCard merchant={merchant} />
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-3">
           <MerchantInfoCard merchant={merchant} />

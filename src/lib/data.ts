@@ -1007,7 +1007,7 @@ export function transactionsFor(merchant: Merchant): Transaction[] {
   return rows
 }
 
-// ---------- Notes & cases ----------
+// ---------- Notes ----------
 export interface Note {
   id: string
   author: string
@@ -1051,6 +1051,8 @@ export interface Activity {
   queueId?: string
   /** Where a person did it, Aperia Risk ("Titan") or VisionWeb, as a note shows; none for System. */
   source?: "Titan" | "VisionWeb"
+  /** The case it changed, so the case's own Activity Log lists it too. */
+  caseId?: string
 }
 
 const STATUS_WORD: Record<WorkStatus, string> = { unworked: "Unworked", wip: "WIP", worked: "Worked" }
@@ -1106,20 +1108,6 @@ export function initialActivity(): Record<string, Activity[]> {
       return [m.mid, entries.sort((a, b) => sortKeyOf(b.dateTime) - sortKeyOf(a.dateTime))]
     })
   )
-}
-
-export interface Case {
-  id: string
-  title: string
-  open: boolean
-  meta: string
-}
-
-export const INITIAL_CASES: Record<string, Case[]> = {
-  "492001837716": [
-    { id: "CS-104882", title: "Action Taken: Hold Funds", open: true, meta: "Open · Dana Ruiz · 28 Oct, 18:45 CT · from disposition Escalate – Open Case" },
-    { id: "CS-097310", title: "Chargeback Review", open: false, meta: "Closed 02 Sep 2026 · Marcus Lee · source VW" },
-  ],
 }
 
 // ---------- Disposition ----------

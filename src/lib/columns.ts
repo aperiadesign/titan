@@ -31,6 +31,7 @@ export type ColumnId =
   | "mcHighToday"
   | "mcScore24hAvg"
   | "txnCount"
+  | "openCases"
 
 export interface ColumnDef {
   id: ColumnId
@@ -72,6 +73,8 @@ export const COLUMNS: ColumnDef[] = [
   { id: "volScore", label: "Vol %/MC Score Δ", header: "Vol % / Score Δ · P#C11", code: "P#C11", align: "right", width: 200, minWidth: "min-w-[200px]", scopes: ["queue"] },
   { id: "netAmount", label: "Net Amount", code: "A23", align: "right", width: 160, minWidth: "min-w-[160px]" },
   { id: "history", label: "History", align: "right", width: 140, minWidth: "min-w-[140px]" },
+  // How many of the merchant's cases are still being worked (Open, On Hold, Reopened): someone is already looking into it.
+  { id: "openCases", label: "Open Cases", align: "right", width: 130, minWidth: "min-w-[130px]" },
   { id: "alertRealert", label: "Alert/Re-Alert", width: 150, minWidth: "min-w-[150px]" },
   { id: "alertTime", label: "Last Alerted", width: 200, minWidth: "min-w-[200px]" },
   { id: "avgNetTicket", label: "Avg Net Ticket", code: "A24", align: "right", width: 140, minWidth: "min-w-[140px]" },
@@ -108,6 +111,7 @@ export const DEFAULT_VISIBLE: ColumnId[] = [
   "volScore",
   "netAmount",
   "history",
+  "openCases",
   "alertRealert",
   "alertTime",
 ]
@@ -139,6 +143,8 @@ export interface Row {
   dispositions?: string[]
   /** Who holds the merchant in WIP, or worked it. */
   assignee?: string
+  /** How many of the merchant's cases are still being worked. */
+  openCases: number
   /** In a one-row-per-merchant grid: every alert of the merchant, latest first. */
   alerts?: Alert[]
 }

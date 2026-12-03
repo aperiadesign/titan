@@ -33,7 +33,7 @@ import {
 } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { STATUS_BADGE, STATUS_LABEL, StatusIcon } from "./badges"
-import { DqDetailsLink, OpenInVisionWeb, QueueLink } from "./links"
+import { DqDetailsLink, OpenInVisionWeb, QueueLink, actionsColumn } from "./links"
 import { WorkStatusBadge } from "./work-actions"
 import { Dispositions } from "./alert-grid"
 import { PersonName } from "./person"
@@ -102,14 +102,6 @@ function AlertsGrid<Row extends RowData>({
     </div>
   )
 }
-
-/** A row's action, kept at the right edge (Data Table: a row's actions), only when some row has one. */
-const actionsColumn = <Row extends RowData>(action: (row: Row) => React.ReactNode): ColumnDef<DataTableFeatures, Row> => ({
-  id: "actions",
-  enableSorting: false,
-  header: () => <span className="sr-only">Actions</span>,
-  cell: ({ row }) => action(row.original),
-})
 
 type MerchantAlert = ReturnType<typeof allAlertsForMerchant>[number]
 

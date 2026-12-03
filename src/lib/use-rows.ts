@@ -3,14 +3,16 @@
 import { ALERTS, getMerchant, vwAlertsFor, type Alert } from "./data"
 import type { Row } from "./columns"
 import { useTitan } from "./store"
+import { isOpenCase } from "./cases"
 
 export function useRows(alerts: Alert[] = ALERTS): Row[] {
-  const { statuses } = useTitan()
+  const { statuses, cases } = useTitan()
   return alerts.map((alert) => {
     const merchant = getMerchant(alert.mid)!
     // A VisionWeb queue's alert carries VisionWeb's work; a Mastercard alert, the merchant's work here.
     const s = alert.vwStatus ?? statuses[alert.id]
-    return { alert, merchant, status: s.status, dispositions: s.dispositions, assignee: s.assignee }
+    const openCases = (cases[alert.mid] ?? []).filter(isOpenCase).length
+    return { alert, merchant, status: s.status, dispositions: s.dispositions, assignee: s.assignee, openCases }
   })
 }
 

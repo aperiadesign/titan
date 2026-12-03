@@ -3,6 +3,67 @@ import nextVitals from "eslint-config-next/core-web-vitals";
 import nextTs from "eslint-config-next/typescript";
 import aperia from "aperia-ds5/eslint";
 
+const JOINED_PARAMETERS = {
+  selector:
+    "JSXExpressionContainer CallExpression[callee.property.name='join'][callee.object.property.name=/^(violated|vwViolated|params|reAlerted)$/], JSXExpressionContainer CallExpression[callee.property.name='join'][callee.object.callee.name=/^(violatedOf|vwOf|allParams|vwAlertsFor)$/]",
+  message:
+    "Do not render parameter codes as joined text. Show them as a count that opens their list: DqDetailsLink for one queue's alert, ParameterCount elsewhere, so each parameter's definition is one hover away.",
+};
+
+// A divider between sections runs its panel's full width because each section keeps its own padding, never because the
+// divider is pulled out through the padding with a negative margin.
+const PULLED_DIVIDER = {
+  selector:
+    "JSXOpeningElement[name.name=/Separator$/] > JSXAttribute[name.name='className'] Literal[value=/(^|\\s)-m[xlrse]-/]",
+  message:
+    "Do not pull a divider through its panel's padding with a negative margin. Give each section its own padding (such as p-3 in a popover, with the panel's own padding at 0) and draw the line as the next section's border-t, so it runs the full width.",
+};
+
+// A new record of a kind the app has is added, never created (ds5 Copy: "Add is the one verb for a new record").
+// Create stays for what users build themselves, which here is a saved View or a Report.
+const CREATE_RECORD = {
+  selector:
+    "Literal[value=/^(Create (?!View|Report)[A-Z]|Add New\\b)/], JSXText[value=/^\\s*(Create (?!View|Report)[A-Z]|Add New\\b)/]",
+  message:
+    'Label a new record "Add <Item>", such as "Add Case", in its button, its sheet title and its save button, and confirm it with "<Item> added.". "Create" is only for something custom that does not exist yet, such as a custom report (ds5 Copy, Words to use).',
+};
+
+// A status's color comes from what it means (badges.tsx: attention, progress, paused, settled), so one color never
+// means two things on badges that look alike. Only badges.tsx names a status color.
+const STATUS_COLOR = {
+  selector:
+    "Literal[value=/(^|\\s|:)(bg|text|border|ring)-(status-[a-z]+|amber-(50|300|950))\\b/], TemplateElement[value.raw=/(^|\\s|:)(bg|text|border|ring)-(status-[a-z]+|amber-(50|300|950))\\b/]",
+  message:
+    "Do not set a status's color here. Give the status a meaning in src/components/titan/badges.tsx (attention, progress, paused or settled) and use its badge, such as CASE_BADGE or MEANING_BADGE.settled, so one color keeps one meaning everywhere.",
+};
+
+// An ItemTitle set to wrap (`block`) holds a sentence, such as an Activity Log entry. aperia-ds5's ItemTitle keeps loose
+// text to one line that ends in "…" (endWithEllipsis), so text loose beside an element breaks inside that element: the
+// line broke inside the actor's name ("Dana / Ruiz added a comment.").
+// (esquery cannot chain `>` inside :has, so the :has names ItemTitle's own opening tag.)
+const WRAPPED_TITLE_PARENT =
+  "JSXElement[openingElement.name.name='ItemTitle']:has(JSXOpeningElement[name.name='ItemTitle'] > JSXAttribute[name.name='className'][value.value=/\\bblock\\b/])"
+const WRAPPED_TITLE = {
+  selector: `${WRAPPED_TITLE_PARENT} > JSXText[value=/\\S/], ${WRAPPED_TITLE_PARENT} > JSXExpressionContainer[expression.type!='JSXEmptyExpression']`,
+  message:
+    "Put a wrapping ItemTitle's whole sentence in one <span>. ItemTitle keeps loose text to one line, so the line breaks in the wrong place, such as inside a person's name.",
+};
+
+// HTML from a comment, VisionWeb's or Titan's, can carry a script. Only RichTextView renders HTML, after cleaning it.
+const RAW_HTML = {
+  selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+  message:
+    "Do not render HTML with dangerouslySetInnerHTML. Show it with RichTextView (src/components/titan/rich-text.tsx), which removes scripts, styles and any tag a comment does not need.",
+};
+
+// aperia-ds5's own checks. A later block replaces an earlier block's options for the same rule, so each of Titan's blocks
+// below starts from these and adds its own; otherwise aperia-ds5's checks (DatePicker, ListPager's noun…) would be off in
+// every file Titan's blocks match (scripts/eslint-ds5-rules.test.mjs checks they stay on).
+const DS5 = aperia.find((block) => block.rules?.["no-restricted-syntax"])
+const DS5_SYNTAX = DS5.rules["no-restricted-syntax"].slice(1)
+const DS5_IMPORTS = DS5.rules["no-restricted-imports"][1]
+const syntax = (...titan) => ["error", ...DS5_SYNTAX, ...titan]
+
 // eslint-config-next 16 ships flat configs, so they are spread in directly.
 const eslintConfig = defineConfig([
   ...nextVitals,
@@ -13,15 +74,26 @@ const eslintConfig = defineConfig([
   // one's definition is on its help mark. Codes joined into text, such as "P#C2, P#C5", skip both.
   {
     files: ["src/**/*.tsx"],
+    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE) },
+  },
+  // badges.tsx is the one place status colors are named, each from its meaning.
+  {
+    files: ["src/components/titan/badges.tsx"],
+    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, WRAPPED_TITLE) },
+  },
+  // RichTextView is the one place HTML is rendered, after DOMPurify cleans it.
+  {
+    files: ["src/components/titan/rich-text.tsx"],
+    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE) },
+  },
+  // The pane-as-window pilot builds a sheet's frame on Radix Dialog, the same Radix aperia-ds5 builds its sheet on, as
+  // aperia-ds5's sheet cannot open inside a pane yet. Only this file may import radix-ui; every other import rule stays.
+  {
+    files: ["src/components/titan/pane-window.tsx"],
     rules: {
-      "no-restricted-syntax": [
+      "no-restricted-imports": [
         "error",
-        {
-          selector:
-            "JSXExpressionContainer CallExpression[callee.property.name='join'][callee.object.property.name=/^(violated|vwViolated|params|reAlerted)$/], JSXExpressionContainer CallExpression[callee.property.name='join'][callee.object.callee.name=/^(violatedOf|vwOf|allParams|vwAlertsFor)$/]",
-          message:
-            "Do not render parameter codes as joined text. Show them as a count that opens their list: DqDetailsLink for one queue's alert, ParameterCount elsewhere, so each parameter's definition is one hover away.",
-        },
+        { ...DS5_IMPORTS, paths: DS5_IMPORTS.paths.filter((path) => path.name !== "radix-ui") },
       ],
     },
   },

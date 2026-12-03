@@ -13,7 +13,7 @@ import { QUEUES, alertsForQueue, getQueue } from "@/lib/data"
 import { reportHref } from "@/lib/routes"
 import { dqAssignmentFor } from "@/lib/dq-assignments"
 import { FiltersTable, ParametersTable } from "./assignment-tables"
-import { greenBadge } from "./styles"
+import { ON_BADGE } from "@/components/titan/badges"
 
 export function generateStaticParams() {
   return QUEUES.map((q) => ({ queueId: q.id }))
@@ -75,7 +75,7 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
           </Button>
         }
         properties={[
-          ["Status", <Badge key="status" className={greenBadge}>{a.status}</Badge>],
+          ["Status", <Badge key="status" className={ON_BADGE}>{a.status}</Badge>],
           // A plain count: Alerted Merchants, in the actions, opens them (one place for each action).
           ["Alerted Merchants", <span key="alerted" className="tabular-nums">{alertsForQueue(queueId).length}</span>],
         ]}
