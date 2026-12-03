@@ -26,6 +26,10 @@ import { MerchantCases } from "@/components/titan/merchant-cases"
 import { AlertHistory, AlertStatusGrid, TodaysCycles } from "@/components/titan/alert-activity"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { useTitan } from "@/lib/store"
+import { usePathname, useRouter } from "next/navigation"
+import { CasePaneFromAddress } from "@/components/titan/case-pane-address"
+import { PaneClose } from "@/components/titan/case-pane"
+import { caseHref, queueOfPath } from "@/lib/routes"
 import { alertsForMerchant, allAlertsForMerchant, MC_REASON_CODES, getMerchant, transactionsFor, type Merchant } from "@/lib/data"
 import { Amount } from "@/components/titan/numbers"
 
@@ -202,7 +206,13 @@ function CasesAndTransactionsCard({ merchant }: { merchant: Merchant }) {
 
 export function MerchantDetail({ mid }: { mid: string }) {
   const merchant = getMerchant(mid)!
-  const { merchantWork } = useTitan()
+  const { merchantWork, casePane } = useTitan()
+  const router = useRouter()
+  // The queue the page sits under, when opened from one: the case's own page stays under it too.
+  const queueId = queueOfPath(usePathname())
+  // With a case open beside it, the page is one of two panes and has its own Close, in its PageHeader's menu slot: it leaves the
+  // case on its own page.
+  const paneOpen = casePane?.mid === mid ? casePane : null
   // The merchant is worked here when a Mastercard queue alerted on it; a merchant only VisionWeb alerted on is worked
   // in VisionWeb.
   // The merchant's latest alert from each system: its state is where the merchant's work stands now. An alert that came
@@ -216,6 +226,7 @@ export function MerchantDetail({ mid }: { mid: string }) {
 
   return (
     <>
+      <CasePaneFromAddress mid={mid} />
       <PageHeader
         title={merchant.name}
         media={
@@ -247,6 +258,7 @@ export function MerchantDetail({ mid }: { mid: string }) {
             )}
           </>
         }
+        menu={paneOpen && <PaneClose label="Close Merchant" onClick={() => router.push(caseHref(paneOpen.mid, paneOpen.id, queueId))} />}
         properties={[
           // The merchant's work, first among its facts, read at a glance: its Work Status, with a lock while someone holds
           // it. Who holds it is the lock's and the banner's to say, so there is no Assignee. Dispositions are each alert's

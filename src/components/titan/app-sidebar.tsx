@@ -29,6 +29,7 @@ import { CURRENT_USER } from "@/lib/data"
 import { Avatar, AvatarFallback } from "aperia-ds5"
 import { initials } from "aperia-ds5/format"
 import { avatarColors } from "@/lib/avatar-colors"
+import { sectionOf } from "@/lib/routes"
 
 /** The Aperia Risk logo with "on the Ask Nanci platform" under it, one 146×32 artwork from the Figma logo component
  *  (Logo-AperiaRisk, Type=Risk W), level with the sidebar trigger beside it. */
@@ -93,7 +94,8 @@ export function AppSidebar() {
         <SidebarGroup>
           <SidebarMenu>
             {NAV.map((item) => {
-              const active = pathname.startsWith(item.href)
+              // The section the page sits under, by its address: a merchant opened from a queue stays under Queues.
+              const active = sectionOf(pathname) === item.href
               return (
                 <SidebarMenuItem key={item.href}>
                   <SidebarMenuButton

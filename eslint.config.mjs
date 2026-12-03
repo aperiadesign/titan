@@ -74,6 +74,23 @@ const DOMPURIFY = {
     "Do not import DOMPurify here. Clean HTML with cleanHtml from @/lib/rich-text, which returns \"\" on the server, where DOMPurify cannot run, and show it with RichTextView.",
 };
 
+// Titan has no pane header and no breadcrumb (owner, 2026-12-03): each page names itself in its PageHeader, the sidebar
+// leads between sections, and a pane's Close is in its PageHeader's menu slot.
+const PANE_HEADER = {
+  selector: "ImportDeclaration[source.value='aperia-ds5'] > ImportSpecifier[imported.name=/^(AppHeader|PageCrumb|Breadcrumb)/]",
+  message:
+    "Titan has no pane header or breadcrumb. Put the page in AppContent alone, name it in its PageHeader (a parent record as its first property, such as Queue), and put a pane's Close in the PageHeader's menu.",
+};
+
+// A page's address says where it sits: a merchant opened from a queue sits under that queue. A merchant link written by
+// hand as `/merchants/${mid}` sent queue users to Alerted Merchants and moved the sidebar off Queues (owner,
+// 2026-12-03). Every merchant, case and queue address comes from src/lib/routes.ts.
+const HAND_ROUTE = {
+  selector: "TemplateLiteral > TemplateElement:first-child[value.raw=/^\\/(merchants|queues)\\//]",
+  message:
+    "Do not write a merchant, case or queue address by hand. Use merchantHref, caseHref, casePaneHref, reportHref or assignmentHref from @/lib/routes, passing queueOfPath(usePathname()) so a merchant opened from a queue stays under it.",
+};
+
 // aperia-ds5's own checks. A later block replaces an earlier block's options for the same rule, so each of Titan's blocks
 // below starts from these and adds its own; otherwise aperia-ds5's checks (DatePicker, ListPager's noun…) would be off in
 // every file Titan's blocks match (scripts/eslint-ds5-rules.test.mjs checks they stay on).
@@ -92,17 +109,17 @@ const eslintConfig = defineConfig([
   // one's definition is on its help mark. Codes joined into text, such as "P#C2, P#C5", skip both.
   {
     files: ["src/**/*.tsx"],
-    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY) },
+    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY, PANE_HEADER, HAND_ROUTE) },
   },
   // badges.tsx is the one place status colors are named, each from its meaning.
   {
     files: ["src/components/titan/badges.tsx"],
-    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY) },
+    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY, PANE_HEADER, HAND_ROUTE) },
   },
   // RichTextView is the one place HTML is rendered, after DOMPurify cleans it.
   {
     files: ["src/components/titan/rich-text.tsx"],
-    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY) },
+    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY, PANE_HEADER, HAND_ROUTE) },
   },
   // The pane-as-window pilot builds a sheet's frame on Radix Dialog, the same Radix aperia-ds5 builds its sheet on, as
   // aperia-ds5's sheet cannot open inside a pane yet. Only this file may import radix-ui; every other import rule stays.
@@ -115,10 +132,14 @@ const eslintConfig = defineConfig([
       ],
     },
   },
-  // DOMPurify stays behind cleanHtml in .ts files too.
+  // DOMPurify stays behind cleanHtml in .ts files too, and addresses come from routes.ts, the one file that builds them.
   {
     files: ["src/**/*.ts"],
-    ignores: ["src/lib/rich-text.ts"],
+    ignores: ["src/lib/rich-text.ts", "src/lib/routes.ts"],
+    rules: { "no-restricted-syntax": syntax(DOMPURIFY, HAND_ROUTE) },
+  },
+  {
+    files: ["src/lib/routes.ts"],
     rules: { "no-restricted-syntax": syntax(DOMPURIFY) },
   },
   globalIgnores(["node_modules/**", ".next/**", ".next-build/**", "out/**", "build/**", "next-env.d.ts"]),

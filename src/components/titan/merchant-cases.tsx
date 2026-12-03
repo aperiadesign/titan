@@ -65,6 +65,7 @@ import {
   type RiskCase,
 } from "@/lib/cases"
 import { isBlank } from "@/lib/rich-text"
+import { useCasePane } from "./case-pane-address"
 
 /**
  * A case's status: its group as a badge, the same everywhere. A status inside the group, such as "Waiting on Merchant",
@@ -159,12 +160,13 @@ function caseColumns(open: (c: RiskCase) => void): ColumnDef<DataTableFeatures, 
  * of its own.
  */
 export function MerchantCases({ mid }: { mid: string }) {
-  const { cases, viewCase } = useTitan()
+  const { cases } = useTitan()
+  const casePane = useCasePane(mid)
   const list = React.useMemo(() => cases[mid] ?? [], [cases, mid])
   const sheet = useSheet<RiskCase | null>(null)
   const { show } = sheet
   // A case's title opens it in the pane beside the page; Add Case opens the sheet.
-  const columns = React.useMemo(() => caseColumns((c) => viewCase(mid, c.id)), [viewCase, mid])
+  const columns = React.useMemo(() => caseColumns((c) => casePane.open(c.id)), [casePane])
   const table = useDataTable({ columns, data: list })
   const sortFields = dataTableSortFields(table)
   const fields = React.useMemo<FilterField<RiskCase>[]>(

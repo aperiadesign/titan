@@ -62,7 +62,7 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
 
   return (
     <>
-      {/* The queue's settings, under the queue's page: the breadcrumb names the queue, so the title names the page. */}
+      {/* The queue's settings: the title names the page, and its first property names the queue (Titan has no breadcrumb). */}
       <PageHeader
         title="Queue Assignment"
         actions={
@@ -75,6 +75,7 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
           </Button>
         }
         properties={[
+          ["Queue", queue.name],
           ["Status", <Badge key="status" className={ON_BADGE}>{a.status}</Badge>],
           // A plain count: Alerted Merchants, in the actions, opens them (one place for each action).
           ["Alerted Merchants", <span key="alerted" className="tabular-nums">{alertsForQueue(queueId).length}</span>],

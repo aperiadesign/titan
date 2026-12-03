@@ -2,6 +2,8 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { merchantHref, queueOfPath } from "@/lib/routes"
 
 import { Button, Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "aperia-ds5"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
@@ -368,6 +370,8 @@ function ParameterList({ sections }: { sections: { source: QueueSource; items: P
 
 function Cell({ row, col }: { row: Row; col: ColumnDef }) {
   const { merchant: m, alert: a } = row
+  // A merchant opens under the page it is listed on: under the queue on a queue's page, so the sidebar stays on Queues.
+  const queueId = queueOfPath(usePathname())
   switch (col.id) {
     case "workStatus":
       // The status only: a merchant is worked on its own page (a VisionWeb queue's alert, in VisionWeb). WIP is held by
@@ -382,7 +386,7 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
     case "merchantName":
       return (
         <RecordLink asChild>
-          <Link href={`/merchants/${m.mid}`}>{m.name}</Link>
+          <Link href={merchantHref(m.mid, queueId)}>{m.name}</Link>
         </RecordLink>
       )
     case "queueName":

@@ -22,6 +22,6 @@ test("the case's page header lists its Merchant first, linked to the merchant's 
   const first = props.match(/\[\s*"([^"]+)"/)?.[1]
   assert.equal(first, "Merchant",
     'List "Merchant" as the case\'s first property in CaseView (src/components/titan/case-pane.tsx), so users see whose case it is')
-  assert.match(props, /href=\{`\/merchants\/\$\{merchant\.mid\}`\}/,
-    "Link the Merchant property to /merchants/<mid> in a RecordLink, so users can go back to the merchant")
+  assert.match(props, /href=\{merchantHref\(merchant\.mid, queueId\)\}/,
+    "Link the Merchant property to merchantHref(merchant.mid, queueId) in a RecordLink, so users go back to the merchant under the queue they came from")
 })
