@@ -2,7 +2,8 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ChevronsUpDown, ListChecks, LogOut, Store, UserRound } from "lucide-react"
+import { ChevronsUpDown, ListChecks, LogOut, Moon, Store, Sun, UserRound } from "lucide-react"
+import { useTheme } from "next-themes"
 
 import {
   Sidebar,
@@ -18,6 +19,7 @@ import {
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -39,6 +41,28 @@ const NAV = [
   { href: "/queues", label: "Queues", icon: ListChecks },
   { href: "/merchants", label: "Alerted Merchants", icon: Store },
 ]
+
+/**
+ * The account menu's theme item, as ds5's account-menu recipe has it: one item that switches to the other theme, "Dark
+ * Theme" in Light and "Light Theme" in Dark. Light and Dark only, no System. The menu stays open, so users see the change.
+ * The label is read from the html class by CSS, so it renders the same on the server.
+ */
+function ThemeItem() {
+  const { resolvedTheme, setTheme } = useTheme()
+  return (
+    <DropdownMenuItem
+      onSelect={(event) => {
+        event.preventDefault()
+        setTheme(resolvedTheme === "dark" ? "light" : "dark")
+      }}
+    >
+      <Moon className="dark:hidden" />
+      <Sun className="hidden dark:block" />
+      <span className="dark:hidden">Dark Theme</span>
+      <span className="hidden dark:inline">Light Theme</span>
+    </DropdownMenuItem>
+  )
+}
 
 export function AppSidebar() {
   const pathname = usePathname()
@@ -115,12 +139,19 @@ export function AppSidebar() {
                   <div className="text-muted-foreground text-xs">{CURRENT_USER.email}</div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <DropdownMenuItem>
-                  <UserRound /> Account
-                </DropdownMenuItem>
-                <DropdownMenuItem>
-                  <LogOut /> Log Out
-                </DropdownMenuItem>
+                {/* The app's items and the theme, then Log Out on its own, as ds5's account-menu recipe groups them. */}
+                <DropdownMenuGroup>
+                  <DropdownMenuItem>
+                    <UserRound /> Account
+                  </DropdownMenuItem>
+                  <ThemeItem />
+                </DropdownMenuGroup>
+                <DropdownMenuSeparator />
+                <DropdownMenuGroup>
+                  <DropdownMenuItem>
+                    <LogOut /> Log Out
+                  </DropdownMenuItem>
+                </DropdownMenuGroup>
               </DropdownMenuContent>
             </DropdownMenu>
           </SidebarMenuItem>

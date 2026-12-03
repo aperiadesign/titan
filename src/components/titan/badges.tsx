@@ -68,7 +68,7 @@ export const MEANING_BADGE: Record<StatusMeaning, string> = {
 
 /** Each meaning's banner, for an Alert about a record in that state, such as a merchant someone else has locked. */
 export const MEANING_ALERT: Partial<Record<StatusMeaning, string>> = {
-  progress: "border-amber-300 bg-amber-50 *:[svg]:text-status-progress",
+  progress: "border-amber-300 bg-amber-50 dark:border-amber-300/40 dark:bg-amber-950 *:[svg]:text-status-progress",
 }
 
 /** Each work status's meaning: Unworked needs someone, WIP is being worked, Worked is done. */
