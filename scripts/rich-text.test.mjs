@@ -31,3 +31,9 @@ test("a comment keeps no tag that can run code or restyle the page", () => {
     assert.ok(!RICH_TEXT_TAGS.includes(tag), `Remove <${tag}> from RICH_TEXT_TAGS: a comment never needs it`)
   }
 })
+
+test("cleaning a comment on the server, with no DOM, gives nothing instead of crashing the page", async () => {
+  const { cleanHtml } = await import("../src/lib/rich-text.ts")
+  assert.equal(cleanHtml('<p>Hold<script>alert(1)</script></p>'), "",
+    "cleanHtml runs while the server renders: return \"\" when DOMPurify.isSupported is false, never call sanitize there")
+})

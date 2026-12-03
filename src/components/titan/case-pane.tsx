@@ -4,7 +4,8 @@ import * as React from "react"
 import Link from "next/link"
 import { ExternalLink, Inbox, X } from "lucide-react"
 
-import { AppContent, AppHeader, Button, PageHeader, ReasonTooltip, toast, useSheet } from "aperia-ds5"
+import { AppContent, AppHeader, Button, PageHeader, ReasonTooltip, RecordLink, toast, useSheet } from "aperia-ds5"
+import { Field, FieldError } from "aperia-ds5"
 import { Card, CardContent, CardHeader, CardTitle, ItemGroup } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
@@ -18,7 +19,7 @@ import { RichTextEditor, recordRichTextUsage } from "./rich-text"
 import { PersonName } from "./person"
 import { COMMENT_MAX, canEditCase, caseLog, type RiskCase } from "@/lib/cases"
 import { isBlank } from "@/lib/rich-text"
-import { CURRENT_USER } from "@/lib/data"
+import { CURRENT_USER, getMerchant } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 
 /** A list of VisionWeb values, such as a case's issues, one to a line, or the em dash when it has none. */
@@ -99,6 +100,7 @@ function CaseBody({ mid, id }: { mid: string; id: string }) {
 
 function CaseView({ mid, c, onEdit }: { mid: string; c: RiskCase; onEdit: () => void }) {
   const editable = canEditCase(c, CURRENT_USER.name)
+  const merchant = getMerchant(mid)
   return (
     <>
       {/* The case's facts, its ID and who opened it when included, as properties: label over value, one row of them. */}
@@ -122,6 +124,17 @@ function CaseView({ mid, c, onEdit }: { mid: string; c: RiskCase; onEdit: () => 
           </>
         }
         properties={[
+          // The merchant the case is about, first, so a case read on its own page or shared still says whose it is.
+          [
+            "Merchant",
+            merchant ? (
+              <RecordLink key="merchant" asChild>
+                <Link href={`/merchants/${merchant.mid}`}>{merchant.name}</Link>
+              </RecordLink>
+            ) : (
+              <span key="merchant" className="tabular-nums">{mid}</span>
+            ),
+          ],
           ["Case ID", <span key="id" className="tabular-nums">{c.id}</span>],
           ["Status", <CaseStatusBadge key="status" status={c.status} />],
           ["Priority", c.priority],
@@ -182,6 +195,8 @@ function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; ca
   const { addCaseComment } = useTitan()
   const [draft, setDraft] = React.useState("")
   const [length, setLength] = React.useState(0)
+  // Shown when Add Comment is pressed with no comment, and gone as soon as it changes (ds5 Errors and Validation).
+  const [error, setError] = React.useState("")
   // The editor keeps its own text: a new key empties it after a comment is added.
   const [editorKey, setEditorKey] = React.useState(0)
   const comments = c.comments
@@ -198,7 +213,11 @@ function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; ca
               className="flex flex-col items-end gap-2"
               onSubmit={(e) => {
                 e.preventDefault()
-                if (isBlank(draft)) return
+                if (isBlank(draft)) {
+                  setError("Enter a comment.")
+                  document.getElementById("case-new-comment")?.focus()
+                  return
+                }
                 recordRichTextUsage(draft)
                 addCaseComment(mid, c.id, draft)
                 toast.success("Comment added.")
@@ -207,7 +226,7 @@ function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; ca
                 setEditorKey((k) => k + 1)
               }}
             >
-              <div className="flex w-full flex-col gap-2">
+              <Field data-invalid={Boolean(error)} className="gap-2">
                 <span id="case-new-comment-label" className="sr-only">
                   Add a comment
                 </span>
@@ -218,14 +237,18 @@ function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; ca
                   placeholder="e.g. Asked the merchant why keyed sales rose."
                   maxLength={COMMENT_MAX}
                   value={draft}
+                  invalid={Boolean(error)}
                   onChange={(html, n) => {
                     setDraft(html)
                     setLength(n)
+                    setError("")
                   }}
                 />
+                <FieldError>{error}</FieldError>
                 <CommentCount length={length} />
-              </div>
-              <Button type="submit" disabled={isBlank(draft)}>
+              </Field>
+              {/* Enabled while the comment is empty: pressing it says what is missing (ds5: keep the save button enabled). */}
+              <Button type="submit">
                 Add Comment
               </Button>
             </form>

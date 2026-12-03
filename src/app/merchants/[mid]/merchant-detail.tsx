@@ -177,10 +177,10 @@ type RecordTab = "cases" | "transactions"
 
 /**
  * The merchant's cases and its transactions in one card, as Alerts holds its three lists: the tabs under the title
- * (Card: tabs go inside the card), the chosen tab's list straight in the card to its edges. Cases opens first.
+ * (Card: tabs go inside the card), the chosen tab's list straight in the card to its edges. Transaction History opens first.
  */
 function CasesAndTransactionsCard({ merchant }: { merchant: Merchant }) {
-  const [tab, setTab] = React.useState<RecordTab>("cases")
+  const [tab, setTab] = React.useState<RecordTab>("transactions")
   return (
     // No gap of the card's own between its parts, as Alerts: each list's toolbar holds its own space.
     <Card className="gap-0">
@@ -190,12 +190,12 @@ function CasesAndTransactionsCard({ merchant }: { merchant: Merchant }) {
       <CardContent className="pt-4">
         <Tabs value={tab} onValueChange={(v) => setTab(v as RecordTab)}>
           <TabsList>
-            <TabsTrigger value="cases">Cases</TabsTrigger>
             <TabsTrigger value="transactions">Transaction History</TabsTrigger>
+            <TabsTrigger value="cases">Cases</TabsTrigger>
           </TabsList>
         </Tabs>
       </CardContent>
-      {tab === "cases" ? <MerchantCases mid={merchant.mid} /> : <TransactionHistory merchant={merchant} />}
+      {tab === "transactions" ? <TransactionHistory merchant={merchant} /> : <MerchantCases mid={merchant.mid} />}
     </Card>
   )
 }

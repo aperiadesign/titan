@@ -6,7 +6,6 @@
 // ToggleGroup in the group's top addon, as ds5's Toggle page names "Bold, Italic, and Numbered List in an email editor".
 
 import * as React from "react"
-import DOMPurify from "dompurify"
 import { useEditor, useEditorState, EditorContent, type Editor } from "@tiptap/react"
 import StarterKit from "@tiptap/starter-kit"
 import { CharacterCount, Placeholder } from "@tiptap/extensions"
@@ -15,7 +14,7 @@ import { Bold, Italic, List, ListOrdered, Underline } from "lucide-react"
 import { InputGroup, InputGroupAddon, ToggleGroup, ToggleGroupItem } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { cn } from "@/lib/utils"
-import { RICH_TEXT_TAGS, formatsIn } from "@/lib/rich-text"
+import { cleanHtml, formatsIn } from "@/lib/rich-text"
 
 /** How rich text reads, in the editor and in a comment alike: paragraphs apart, lists indented with their markers. */
 const RICH_TEXT = cn(
@@ -151,13 +150,14 @@ export function RichTextEditor({
   )
 }
 
-/** A comment as it was written, in Titan or VisionWeb: its HTML, with every tag but RICH_TEXT_TAGS and every attribute
- * removed, so a comment can never run a script or restyle the page. The only place Titan renders HTML. */
+const noSubscribe = () => () => {}
+
+/** A comment as it was written, in Titan or VisionWeb: its HTML, cleaned by cleanHtml, so a comment can never run a script
+ * or restyle the page. The only place Titan renders HTML. The server has no DOM to clean it with, so the server's render
+ * and the browser's first one leave it empty, and it shows as soon as the page is in the browser. */
 export function RichTextView({ html, className }: { html: string; className?: string }) {
-  const clean = React.useMemo(
-    () => DOMPurify.sanitize(html, { ALLOWED_TAGS: RICH_TEXT_TAGS, ALLOWED_ATTR: [] }),
-    [html]
-  )
+  const inBrowser = React.useSyncExternalStore(noSubscribe, () => true, () => false)
+  const clean = React.useMemo(() => (inBrowser ? cleanHtml(html) : ""), [inBrowser, html])
   return <div className={cn(RICH_TEXT, className)} dangerouslySetInnerHTML={{ __html: clean }} />
 }
 
