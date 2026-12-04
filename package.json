@@ -8,8 +8,9 @@
     "start": "next start",
     "lint": "eslint",
     "check:css": "node scripts/check-css.mjs",
+    "typecheck": "tsc --noEmit",
     "test:checks": "node --test scripts/*.test.mjs",
-    "check": "npm run lint && npm run check:css && npm run test:checks",
+    "check": "npm run typecheck && npm run lint && npm run check:css && npm run test:checks",
     "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
