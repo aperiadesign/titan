@@ -5,7 +5,7 @@ import { Lock } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle, Badge, Button, toast } from "aperia-ds5"
 import { Checkbox } from "aperia-ds5"
-import { Field, FieldLabel, FieldSet } from "aperia-ds5"
+import { Field, FieldError, FieldLabel, FieldSet } from "aperia-ds5"
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "aperia-ds5"
 import { Textarea } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
@@ -126,6 +126,8 @@ function DispositionPopover({ mid }: { mid: string }) {
   const [open, setOpen] = React.useState(false)
   const [picked, setPicked] = React.useState<string[]>([])
   const [noteText, setNoteText] = React.useState("")
+  // Shown when Save is pressed with nothing picked, and gone as soon as a disposition is picked (ds5 Errors and Validation).
+  const [error, setError] = React.useState("")
 
   return (
     <Popover
@@ -135,6 +137,7 @@ function DispositionPopover({ mid }: { mid: string }) {
         if (next) {
           setPicked([])
           setNoteText("")
+          setError("")
         }
         setOpen(next)
       }}
@@ -154,6 +157,11 @@ function DispositionPopover({ mid }: { mid: string }) {
           className="flex flex-col"
           onSubmit={(e) => {
             e.preventDefault()
+            if (picked.length === 0) {
+              setError("Pick at least one disposition.")
+              document.getElementById(`${uid}-${DISPOSITIONS[0]}`)?.focus()
+              return
+            }
             // In the list's order, whatever order they were picked in.
             const dispositions = DISPOSITIONS.filter((d) => picked.includes(d))
             submitDisposition(mid, dispositions)
@@ -164,19 +172,24 @@ function DispositionPopover({ mid }: { mid: string }) {
           }}
         >
           {/* One or more: a checkbox each. */}
-          <FieldSet aria-label="Dispositions" className="p-3">
+          <FieldSet aria-label="Dispositions" aria-invalid={Boolean(error)} data-invalid={Boolean(error)} className="p-3">
             {DISPOSITIONS.map((d) => (
               <Field key={d} orientation="horizontal">
                 <Checkbox
                   id={`${uid}-${d}`}
                   checked={picked.includes(d)}
-                  onCheckedChange={(v) => setPicked((p) => (v === true ? [...p, d] : p.filter((x) => x !== d)))}
+                  aria-invalid={Boolean(error)}
+                  onCheckedChange={(v) => {
+                    setPicked((p) => (v === true ? [...p, d] : p.filter((x) => x !== d)))
+                    setError("")
+                  }}
                 />
                 <FieldLabel htmlFor={`${uid}-${d}`} className="font-normal">
                   {d}
                 </FieldLabel>
               </Field>
             ))}
+            <FieldError>{error}</FieldError>
           </FieldSet>
           <div className="flex flex-col gap-3 border-t p-3">
             <Field>
@@ -188,7 +201,8 @@ function DispositionPopover({ mid }: { mid: string }) {
               <Button type="button" variant="outline" onClick={() => setOpen(false)}>
                 Cancel
               </Button>
-              <Button type="submit" disabled={picked.length === 0}>
+              {/* Enabled with nothing picked: pressing it says what is missing (ds5: keep the save button enabled). */}
+              <Button type="submit">
                 Save
               </Button>
             </div>

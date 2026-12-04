@@ -4,6 +4,7 @@ import "./globals.css"
 
 import { AppMain, SidebarProvider } from "aperia-ds5"
 import { Toaster } from "aperia-ds5"
+import { ThemeProvider } from "aperia-ds5/theme-provider"
 import { TooltipProvider } from "aperia-ds5"
 import { AppPanes } from "@/components/titan/app-panes"
 import { AppSidebar } from "@/components/titan/app-sidebar"
@@ -25,24 +26,27 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
     // attributes on <html>/<body> before React hydrates. This only silences attribute diffs on these two tags.
     <html lang="en" suppressHydrationWarning>
       <body className={`${inter.variable} font-sans antialiased`} suppressHydrationWarning>
-        <TitanProvider>
-          <TooltipProvider>
-            <SidebarProvider className="h-svh min-h-0" style={{ "--sidebar-width": "16.5rem" } as React.CSSProperties}>
-              <AppSidebar />
-              <AppMain>
-                <AppPanes>{children}</AppPanes>
-              </AppMain>
-            </SidebarProvider>
-            <DqDetailsDialog />
-            <Toaster
-              theme="light"
-              position="top-right"
-              offset={24}
-              mobileOffset={16}
-              toastOptions={{ className: "titan-toast" }}
-            />
-          </TooltipProvider>
-        </TitanProvider>
+        {/* Light or Dark, switched in the account menu (or with D) and kept in this browser. No System: the app starts
+            Light, whatever the device is set to. */}
+        <ThemeProvider defaultTheme="light" enableSystem={false}>
+          <TitanProvider>
+            <TooltipProvider>
+              <SidebarProvider className="h-svh min-h-0" style={{ "--sidebar-width": "16.5rem" } as React.CSSProperties}>
+                <AppSidebar />
+                <AppMain>
+                  <AppPanes>{children}</AppPanes>
+                </AppMain>
+              </SidebarProvider>
+              <DqDetailsDialog />
+              <Toaster
+                position="top-right"
+                offset={24}
+                mobileOffset={16}
+                toastOptions={{ className: "titan-toast" }}
+              />
+            </TooltipProvider>
+          </TitanProvider>
+        </ThemeProvider>
       </body>
     </html>
   )

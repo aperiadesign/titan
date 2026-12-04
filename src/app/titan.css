@@ -44,6 +44,37 @@
   --avatar-8-foreground: #3f6212;
 }
 
+/* Dark: every color above has its Dark value here (ds5 Color: each app color works in Light and in Dark), checked by
+   scripts/dark-colors.test.mjs. Charts and avatars turn lighter on the dark cards; avatars flip to a deep fill with pale
+   text. The status fills keep white text, so they stay; progress's icons and lines turn a lighter amber to read on Dark. */
+.dark {
+  --chart-1: #6b8fe6;
+  --chart-2: #f59e5b;
+  --chart-3: #e5605b;
+  --chart-4: #22c55e;
+  --chart-5: #eab308;
+  --status-attention: #7c3aed;
+  --status-progress: #fbbf24;
+  --status-paused: #71717a;
+  --status-settled: #15803d;
+  --avatar-1: #0c4a6e;
+  --avatar-1-foreground: #bae6fd;
+  --avatar-2: #064e3b;
+  --avatar-2-foreground: #a7f3d0;
+  --avatar-3: #78350f;
+  --avatar-3-foreground: #fde68a;
+  --avatar-4: #881337;
+  --avatar-4-foreground: #fecdd3;
+  --avatar-5: #4c1d95;
+  --avatar-5-foreground: #ddd6fe;
+  --avatar-6: #134e4a;
+  --avatar-6-foreground: #99f6e4;
+  --avatar-7: #7c2d12;
+  --avatar-7-foreground: #fed7aa;
+  --avatar-8: #365314;
+  --avatar-8-foreground: #d9f99d;
+}
+
 @theme inline {
   --color-status-attention: var(--status-attention);
   --color-status-progress: var(--status-progress);

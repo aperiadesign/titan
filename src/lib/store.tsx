@@ -87,8 +87,8 @@ interface TitanState {
   addCaseComment: (mid: string, id: string, body: string) => void
   /** The case open in the pane beside its merchant's page, if any. */
   casePane: { mid: string; id: string } | null
-  viewCase: (mid: string, id: string) => void
-  closeCase: () => void
+  /** Set from the merchant page's address (?case=) by CasePaneFromAddress; open and close it with useCasePane. */
+  setCasePane: (pane: { mid: string; id: string } | null) => void
 
   /** The merchant and the detection queue whose DQ Details are open: the parameters that queue alerted on. */
   dqMid: string | null
@@ -301,8 +301,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
         }))
       },
       casePane,
-      viewCase: (mid, id) => setCasePane({ mid, id }),
-      closeCase: () => setCasePane(null),
+      setCasePane,
       dqMid,
       dqQueueId,
       dqView,

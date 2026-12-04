@@ -1,15 +1,13 @@
 "use client"
 
 import * as React from "react"
-import { usePathname, useRouter } from "next/navigation"
 import { GripVertical } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { useTitan } from "@/lib/store"
 import { AppFrame } from "./app-frame"
-import { CasePane, PaneClose } from "./case-pane"
+import { CasePane } from "./case-pane"
 import { PaneWindow } from "./pane-window"
-import { caseHref } from "@/lib/routes"
 import { PANE, clampPaneWidth, nudgePaneWidth, parsePaneWidth, type PaneWidth } from "@/lib/pane-width"
 
 const STORAGE_KEY = "titan.casePaneWidth"
@@ -20,14 +18,8 @@ const STORAGE_KEY = "titan.casePaneWidth"
  * case. On a phone, where two panes do not fit, the case takes the screen until it is closed.
  */
 export function AppPanes({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname()
-  const router = useRouter()
-  const { casePane, closeCase } = useTitan()
-  // The case belongs to its merchant's page: leaving the page closes it.
-  const open = casePane && pathname === `/merchants/${casePane.mid}` ? casePane : null
-  React.useEffect(() => {
-    if (casePane && !open) closeCase()
-  }, [casePane, open, closeCase])
+  // The case open beside a merchant's page, from the page's address (?case=): leaving the page closes it.
+  const { casePane: open } = useTitan()
 
   // The width users chose: px they dragged to, or "half" after a double-click; none until they resize, so the pane opens
   // at its share. Read from storage at once: the case pane only opens on a click, never in the server's render, so
@@ -54,10 +46,8 @@ export function AppPanes({ children }: { children: React.ReactNode }) {
     <>
       {/* Each pane is a window: a sheet opened from it opens in it (PaneWindow, a pilot). */}
       <PaneWindow className={cn(open && "max-md:hidden")}>
-        {/* With the case beside it, the page closes too, leaving the case: on its own page, the only pane. */}
-        <AppFrame end={open && <PaneClose label="Close Merchant" onClick={() => router.push(caseHref(open.mid, open.id))} />}>
-          {children}
-        </AppFrame>
+        {/* With the case beside it, the merchant's page has its own Close (MerchantDetail), leaving the case on its own page. */}
+        <AppFrame>{children}</AppFrame>
       </PaneWindow>
       {open && (
         <>
