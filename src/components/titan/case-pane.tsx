@@ -156,8 +156,10 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-9">
           <CaseCommentsCard mid={mid} c={c} canComment={editable} />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-3">
-          <CaseDetailsCard c={c} />
+        {/* Below the large width the side column dissolves into the page's one column, so its Details can lead it: the case's
+            facts first on a phone, then its Comments, then its Activity Log. */}
+        <div className="contents @min-page-lg:col-span-3 @min-page-lg:grid @min-page-lg:grid-cols-[minmax(0,1fr)] @min-page-lg:gap-4">
+          <CaseDetailsCard c={c} className="order-first @min-page-lg:order-none" />
           <CaseActivityLogCard mid={mid} c={c} />
         </div>
       </div>
@@ -170,9 +172,9 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
  * pane, the case's facts (Case ID, Status, who has it) are its page header's properties; the sheet's header holds only
  * the title, so there they lead the card (withFacts).
  */
-export function CaseDetailsCard({ c, withFacts = false }: { c: RiskCase; withFacts?: boolean }) {
+export function CaseDetailsCard({ c, withFacts = false, className }: { c: RiskCase; withFacts?: boolean; className?: string }) {
   return (
-    <Card>
+    <Card className={className}>
       <CardHeader>
         <CardTitle>Details</CardTitle>
       </CardHeader>
