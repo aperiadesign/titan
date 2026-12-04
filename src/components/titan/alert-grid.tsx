@@ -2,9 +2,10 @@
 
 import * as React from "react"
 import Link from "next/link"
+import { usePathname } from "next/navigation"
+import { merchantHref, queueOfPath } from "@/lib/routes"
 
 import { Button, Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "aperia-ds5"
-import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import {
   DataTableContent,
@@ -26,7 +27,6 @@ import {
   mcBand,
   minutesOf,
   DISPOSITIONS,
-  PARAMETERS,
   VW_PARAMETERS,
   formatSigned,
   vwActualFor,
@@ -45,6 +45,7 @@ import { WorkStatusBadge } from "./work-actions"
 import { CountButton, DqDetailsLink, countOf, reportHref } from "./links"
 import { McLogo } from "./mc-logo"
 import { SourceLogo, VwLogo } from "./vw-logo"
+import { ParameterCode } from "./parameter-help"
 import { Amount, Signed } from "./numbers"
 import { PersonName } from "./person"
 
@@ -82,7 +83,7 @@ const groupKind = (g: SourceGroup) => (g.alerts.every((a) => alertKind(a) === "R
 const allParams = (row: Row) => bySource(row).flatMap(groupParams)
 
 /** An alerted parameter with the merchant's value on it: "P#C2 +48", "P4 68%". */
-type ParamItem = { code: string; name: string; value?: string; detail?: string }
+type ParamItem = { code: string; value?: string; detail?: string }
 
 /** A Mastercard parameter's Actual Indicator on the merchant, the value its column shows on a Mastercard queue. */
 function mcMeasure(m: Merchant, code: ParamCode): string {
@@ -102,7 +103,6 @@ function mcMeasure(m: Merchant, code: ParamCode): string {
 
 const mcItem = (m: Merchant, code: ParamCode): ParamItem => ({
   code,
-  name: PARAMETERS[code].name,
   value: mcMeasure(m, code),
   detail: m.paramActuals.find((p) => p.code === code)?.actual,
 })
@@ -110,30 +110,7 @@ const mcItem = (m: Merchant, code: ParamCode): ParamItem => ({
 /** A VisionWeb parameter with the merchant's actual: its first figure inline, the whole actual in the tooltip. */
 const vwItem = (mid: string, code: string): ParamItem => {
   const actual = vwActualFor(mid, code)
-  return { code, name: VW_PARAMETERS[code]?.name ?? code, value: actual?.split(" · ")[0], detail: actual }
-}
-
-/** Alerted parameters, each code with its value, and its name and full value on hover and focus. */
-function ParamValues({ items }: { items: ParamItem[] }) {
-  return (
-    <span className="inline-flex flex-wrap gap-x-1">
-      {items.map((p, i) => (
-        <Tooltip key={p.code}>
-          <TooltipTrigger asChild>
-            <span tabIndex={0} className="rounded-sm whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
-              <span className="text-muted-foreground">{p.code}</span>
-              {p.value && <span className="tabular-nums"> {p.value}</span>}
-              {i < items.length - 1 && <span className="text-muted-foreground"> ·</span>}
-            </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            {p.name}
-            {p.detail && `: ${p.detail}`}
-          </TooltipContent>
-        </Tooltip>
-      ))}
-    </span>
-  )
+  return { code, value: actual?.split(" · ")[0], detail: actual }
 }
 
 /** A group's parameters with the merchant's values. */
@@ -208,6 +185,8 @@ function sortValue(row: Row, id: ColumnId): string | number {
       return m.mcScore24hAvg
     case "txnCount":
       return m.txnCount
+    case "openCases":
+      return row.openCases
   }
 }
 
@@ -326,31 +305,73 @@ function ParamCount({ row }: { row: Row }) {
           </span>
         </Button>
       </PopoverTrigger>
-      <PopoverContent align="start" className={POPUP_WIDTH}>
-        <PopupTitle>
-          {total} {total === 1 ? "Parameter" : "Parameters"}
-        </PopupTitle>
-        <div className="flex flex-col gap-3">
-          {groups.map((g) => (
-            <SourceSection key={g.source} source={g.source}>
-                {groupItems(g, row.merchant).map((p, i) => (
-                  <li key={p.code} className={sectionRow(i, "flex items-baseline justify-between gap-4")}>
-                    <span className="min-w-0">
-                      <span className="text-muted-foreground">{p.code}</span> {p.name}
-                    </span>
-                    <span className="shrink-0 tabular-nums">{p.detail ?? p.value}</span>
-                  </li>
-                ))}
-            </SourceSection>
-          ))}
-        </div>
-      </PopoverContent>
+      <ParameterList sections={groups.map((g) => ({ source: g.source, items: groupItems(g, row.merchant) }))} />
     </Popover>
+  )
+}
+
+/**
+ * The standard way into a merchant's parameters, where a row has no single queue's alert to open DQ Details on: a count,
+ * "3 Parameters", that opens the list of them. (A row on one queue's alert opens DQ Details instead: DqDetailsLink.)
+ */
+function ParameterCount({ merchant, source, items }: { merchant: Merchant; source: QueueSource; items: ParamItem[] }) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <CountButton
+          count={items.length}
+          one="Parameter"
+          many="Parameters"
+          aria-label={`${items.map((p) => p.code).join(", ")}, ${source} parameters for ${merchant.name}`}
+        />
+      </PopoverTrigger>
+      <ParameterList sections={[{ source, items }]} />
+    </Popover>
+  )
+}
+
+/**
+ * A merchant's alerted parameters, by system: each one's code and name with its definition on the help mark, and the
+ * merchant's value on it. Every parameters popup is this list, as DQ Details is for one queue's alert.
+ */
+function ParameterList({ sections }: { sections: { source: QueueSource; items: ParamItem[] }[] }) {
+  const total = sections.reduce((n, s) => n + s.items.length, 0)
+  const contentRef = React.useRef<HTMLDivElement>(null)
+  return (
+    // Opening focuses the popup itself, not its first control: that is a help mark, whose tooltip would open on its own
+    // and cover the title (as DQ Details focuses Close). The first Tab then reaches the first help mark.
+    <PopoverContent
+      ref={contentRef}
+      tabIndex={-1}
+      align="start"
+      className={cn(POPUP_WIDTH, "outline-none")}
+      onOpenAutoFocus={(e) => {
+        e.preventDefault()
+        contentRef.current?.focus()
+      }}
+    >
+      <PopupTitle>{countOf(total, "Parameter", "Parameters")}</PopupTitle>
+      <div className="flex flex-col gap-3">
+        {sections.map((s) => (
+          <SourceSection key={s.source} source={s.source}>
+            {s.items.map((p, i) => (
+              <li key={p.code} className={sectionRow(i, "flex items-baseline justify-between gap-4")}>
+                {/* The code only, so a long name never crowds the row: the name and definition are on the help mark. */}
+                <ParameterCode code={p.code} />
+                <span className="shrink-0 tabular-nums">{p.detail ?? p.value}</span>
+              </li>
+            ))}
+          </SourceSection>
+        ))}
+      </div>
+    </PopoverContent>
   )
 }
 
 function Cell({ row, col }: { row: Row; col: ColumnDef }) {
   const { merchant: m, alert: a } = row
+  // A merchant opens under the page it is listed on: under the queue on a queue's page, so the sidebar stays on Queues.
+  const queueId = queueOfPath(usePathname())
   switch (col.id) {
     case "workStatus":
       // The status only: a merchant is worked on its own page (a VisionWeb queue's alert, in VisionWeb). WIP is held by
@@ -365,7 +386,7 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
     case "merchantName":
       return (
         <RecordLink asChild>
-          <Link href={`/merchants/${m.mid}`}>{m.name}</Link>
+          <Link href={merchantHref(m.mid, queueId)}>{m.name}</Link>
         </RecordLink>
       )
     case "queueName":
@@ -376,7 +397,8 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
       return m.mcc
     case "violated":
       // A merchant in several queues: its parameters merged, and DQ Details per queue in the Queue column's "+N".
-      if (row.alerts && row.alerts.length > 1) return <span className="truncate">{violatedOf(row).join(", ")}</span>
+      if (row.alerts && row.alerts.length > 1)
+        return <ParameterCount merchant={m} source="Mastercard" items={(violatedOf(row) as ParamCode[]).map((c) => mcItem(m, c))} />
       // The queue's parameters open its DQ Details.
       return <DqDetailsLink mid={m.mid} merchantName={m.name} queueId={a.queueId} codes={a.violated} />
     case "vwAlerts": {
@@ -385,7 +407,7 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
       if (!vw.length) return <span className="text-muted-foreground">—</span>
       // On a VisionWeb queue, its parameters open its DQ Details, read only.
       if (a.vwViolated) return <DqDetailsLink mid={m.mid} merchantName={m.name} queueId={a.queueId} codes={a.vwViolated} />
-      return <ParamValues items={vw.map((c) => vwItem(m.mid, c))} />
+      return <ParameterCount merchant={m} source="VisionWeb" items={vw.map((c) => vwItem(m.mid, c))} />
     }
     case "mcScore":
       // The Mastercard mark says whose score it is.
@@ -437,6 +459,9 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
       return m.mcScore24hAvg
     case "txnCount":
       return m.txnCount
+    case "openCases":
+      // A plain number, 0 included: no open case is a fact, not a missing value.
+      return <span className="tabular-nums">{row.openCases}</span>
   }
 }
 
@@ -444,7 +469,7 @@ const BANDS: McBand[] = ["Critical", "High", "Medium", "Low", "Very Low"]
 
 const NUMERIC: ColumnId[] = [
   "mcScore", "scoreDelta", "newHigh", "jump", "volScore", "netAmount", "history", "avgNetTicket",
-  "daysSinceBoarding", "largestTxn", "mcHighToday", "mcScore24hAvg", "txnCount",
+  "daysSinceBoarding", "largestTxn", "mcHighToday", "mcScore24hAvg", "txnCount", "openCases",
 ]
 const MONEY: ColumnId[] = ["netAmount", "avgNetTicket", "largestTxn"]
 

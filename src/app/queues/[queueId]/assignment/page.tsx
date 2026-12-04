@@ -1,4 +1,5 @@
 import Link from "next/link"
+import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 
 import { Store } from "lucide-react"
@@ -12,7 +13,7 @@ import { QUEUES, alertsForQueue, getQueue } from "@/lib/data"
 import { reportHref } from "@/lib/routes"
 import { dqAssignmentFor } from "@/lib/dq-assignments"
 import { FiltersTable, ParametersTable } from "./assignment-tables"
-import { greenBadge } from "./styles"
+import { ON_BADGE } from "@/components/titan/badges"
 
 export function generateStaticParams() {
   return QUEUES.map((q) => ({ queueId: q.id }))
@@ -46,6 +47,9 @@ function Section({ title, table, children }: { title: string; table?: boolean; c
   return table ? <SortSlot>{card}</SortSlot> : card
 }
 
+/** The tab title: the feature, Queue Assignment. */
+export const metadata: Metadata = { title: "Queue Assignment" }
+
 /** A queue's Queue Assignment, its settings: read only, exactly what the assignment's DMN upload defines (Aperia sets
  * it up; no one edits it here), or for a VisionWeb queue what VisionWeb sets. */
 export default async function DqAssignmentPage({ params }: { params: Promise<{ queueId: string }> }) {
@@ -58,7 +62,7 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
 
   return (
     <>
-      {/* The queue's settings, under the queue's page: the breadcrumb names the queue, so the title names the page. */}
+      {/* The queue's settings: the title names the page, and its first property names the queue (Titan has no breadcrumb). */}
       <PageHeader
         title="Queue Assignment"
         actions={
@@ -71,7 +75,8 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
           </Button>
         }
         properties={[
-          ["Status", <Badge key="status" className={greenBadge}>{a.status}</Badge>],
+          ["Queue", queue.name],
+          ["Status", <Badge key="status" className={ON_BADGE}>{a.status}</Badge>],
           // A plain count: Alerted Merchants, in the actions, opens them (one place for each action).
           ["Alerted Merchants", <span key="alerted" className="tabular-nums">{alertsForQueue(queueId).length}</span>],
         ]}

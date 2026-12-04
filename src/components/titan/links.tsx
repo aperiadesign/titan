@@ -5,10 +5,10 @@ import Link from "next/link"
 import { ExternalLink } from "lucide-react"
 
 import { Button, Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
-import { RecordLink } from "aperia-ds5/data-table"
+import { RecordLink, type ColumnDef, type DataTableFeatures, type RowData } from "aperia-ds5/data-table"
 import { getQueue } from "@/lib/data"
 import { reportHref } from "@/lib/routes"
-import { useTitan } from "@/lib/store"
+import { useTitan, type DqView } from "@/lib/store"
 import { QueueSourceLogo } from "./vw-logo"
 
 export { assignmentHref, reportHref } from "@/lib/routes"
@@ -70,11 +70,14 @@ export function DqDetailsLink({
   merchantName,
   queueId,
   codes,
+  view,
 }: {
   mid: string
   merchantName: string
   queueId: string
   codes: readonly string[]
+  /** Opens DQ Details on part of the alert, such as one cycle's parameters. */
+  view?: DqView
 }) {
   const { openDqDetails } = useTitan()
   return (
@@ -82,22 +85,24 @@ export function DqDetailsLink({
       count={codes.length}
       one="Parameter"
       many="Parameters"
-      onClick={() => openDqDetails(mid, queueId)}
+      onClick={() => openDqDetails(mid, queueId, view)}
       aria-label={`${codes.join(", ")}, DQ Details for ${merchantName} in ${getQueue(queueId)?.name}`}
     />
   )
 }
 
 /**
- * A row's action for a VisionWeb queue's alert, worked in VisionWeb: an icon button that opens it there, named by its
- * tooltip and, for a screen reader, by its queue. A demo link until VisionWeb's address is known, as VW Risk Report is.
+ * A row's action for a record worked in VisionWeb, such as a VisionWeb queue's alert or a case: an icon button that opens
+ * it there, named by its tooltip and, for a screen reader, by the record (`name`, or the queue's name). A demo link until
+ * VisionWeb's address is known, as VW Risk Report is.
  */
-export function OpenInVisionWeb({ queueId }: { queueId: string }) {
+export function OpenInVisionWeb({ queueId, name }: { queueId?: string; name?: string }) {
+  const what = name ?? (queueId ? getQueue(queueId)?.name : undefined)
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button variant="ghost" size="icon-sm" asChild>
-          <a href="#" onClick={(e) => e.preventDefault()} aria-label={`Open in VisionWeb, ${getQueue(queueId)?.name}`}>
+          <a href="#" onClick={(e) => e.preventDefault()} aria-label={what ? `Open in VisionWeb, ${what}` : "Open in VisionWeb"}>
             <ExternalLink />
           </a>
         </Button>
@@ -106,3 +111,12 @@ export function OpenInVisionWeb({ queueId }: { queueId: string }) {
     </Tooltip>
   )
 }
+
+/** A row's action, kept at the right edge (Data Table: a row's actions; ds5 pins a column with id "actions"). Every table
+ * with row actions uses it, so they sit and read the same. */
+export const actionsColumn = <Row extends RowData>(action: (row: Row) => React.ReactNode): ColumnDef<DataTableFeatures, Row> => ({
+  id: "actions",
+  enableSorting: false,
+  header: () => <span className="sr-only">Actions</span>,
+  cell: ({ row }) => action(row.original),
+})

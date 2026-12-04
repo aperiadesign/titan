@@ -17,7 +17,7 @@ import { REPORT_DATE, alertKind, allAlertsForMerchant, getMerchant, getQueue } f
 import { mcDqParameters, vwDqParameters, type DqParameter } from "@/lib/dq-checks"
 import { useTitan } from "@/lib/store"
 import { ResultBadge } from "./badges"
-import { ParameterHelp } from "./parameter-help"
+import { ParameterCode } from "./parameter-help"
 import { NoRows } from "./alert-activity"
 import { QueueSourceLogo } from "./vw-logo"
 
@@ -35,8 +35,8 @@ function Two({ main, sub }: { main: React.ReactNode; sub?: React.ReactNode }) {
 }
 
 /**
- * The parameters that alerted, as the spec's Results tables read: a group row for each parameter (its code and name,
- * what it catches on hover, and its setting with the days it covers), then a row for each check it was tested on. The
+ * The parameters that alerted, as the spec's Results tables read: a group row for each parameter (its code, with its
+ * name and definition on the help mark, and its setting with the days it covers), then a row for each check it was tested on. The
  * headings do not sort, so each check stays under its parameter.
  */
 function ChecksTable({ parameters, reAlerts }: { parameters: DqParameter[]; reAlerts: "next" | "visionweb" }) {
@@ -60,10 +60,7 @@ function ChecksTable({ parameters, reAlerts }: { parameters: DqParameter[]; reAl
           <TableRow className="bg-muted hover:bg-muted">
             <TableCell colSpan={columns} className="text-xs font-medium">
               <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-                <span className="inline-flex items-center gap-1.5">
-                  {p.code} · {p.name}
-                  <ParameterHelp code={p.code} />
-                </span>
+                <ParameterCode code={p.code} />
                 {(p.setting || p.daysCovered) && (
                   <span className="text-muted-foreground font-normal">
                     {p.setting}
@@ -100,10 +97,12 @@ function ChecksTable({ parameters, reAlerts }: { parameters: DqParameter[]; reAl
  * Mastercard queue's lists Mastercard's, and a VisionWeb queue's VisionWeb's, read only.
  */
 export function DqDetailsDialog() {
-  const { dqMid, dqQueueId, closeDqDetails } = useTitan()
+  const { dqMid, dqQueueId, dqView, closeDqDetails } = useTitan()
   const merchant = dqMid ? getMerchant(dqMid) : undefined
   const alert = merchant && dqQueueId ? allAlertsForMerchant(merchant.mid).find((a) => a.queueId === dqQueueId) : undefined
   const queue = alert ? getQueue(alert.queueId) : undefined
+  // Opened from one cycle or one past alert: only its parameters, with its own time and kind.
+  const only = (list: DqParameter[]) => (dqView?.codes ? list.filter((p) => dqView.codes!.includes(p.code)) : list)
   // Opening focuses Close, not the dialog's first control: that is a parameter's help mark, whose tooltip would open on
   // its own and cover the table.
   const closeRef = React.useRef<HTMLButtonElement>(null)
@@ -124,16 +123,16 @@ export function DqDetailsDialog() {
               {queue.name}
             </DialogTitle>
             <DialogDescription>
-              {merchant.name} · {alertKind(alert)} · {REPORT_DATE} {alert.time}
+              {merchant.name} · {dqView?.kind ?? alertKind(alert)} · {dqView?.when ?? `${REPORT_DATE} ${alert.time}`}
             </DialogDescription>
           </DialogHeader>
 
           {/* Card: no header, as the dialog's title names the group. */}
           <Card className="gap-0 py-0" key={`${merchant.mid}-${alert.queueId}`}>
             {alert.vwViolated ? (
-              <ChecksTable parameters={vwDqParameters(alert)} reAlerts="visionweb" />
+              <ChecksTable parameters={only(vwDqParameters(alert))} reAlerts="visionweb" />
             ) : (
-              <ChecksTable parameters={mcDqParameters(merchant, alert)} reAlerts="next" />
+              <ChecksTable parameters={only(mcDqParameters(merchant, alert))} reAlerts="next" />
             )}
           </Card>
 

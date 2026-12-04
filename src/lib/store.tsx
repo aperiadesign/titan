@@ -3,7 +3,6 @@
 import * as React from "react"
 import {
   CURRENT_USER,
-  INITIAL_CASES,
   INITIAL_NOTES,
   initialActivity,
   statusChange,
@@ -13,12 +12,13 @@ import {
   formatTime,
   minutesOf,
   type Activity,
-  type Case,
   type Note,
   type WorkState,
   type WorkStatus,
 } from "./data"
 import { defaultColumnSettings, type SavedView, type ViewScope } from "./columns"
+import { INITIAL_CASES, type CaseDraft, type RiskCase } from "./cases"
+import { isBlank } from "./rich-text"
 
 type AlertStatus = WorkState
 
@@ -77,17 +77,39 @@ interface TitanState {
   /** Each merchant's Activity Log, newest first: its alerts, and every change to its work made here. */
   activity: Record<string, Activity[]>
 
-  cases: Record<string, Case[]>
-  createCase: (mid: string) => void
+  /** Each merchant's risk cases, newest first. */
+  cases: Record<string, RiskCase[]>
+  /** Opens a case on the merchant, as Open, and returns its id. */
+  openCase: (mid: string, draft: CaseDraft) => string
+  /** Saves the opener's changes to a case; a comment typed with them is added to its comments. */
+  updateCase: (mid: string, id: string, draft: CaseDraft) => void
+  /** Adds a comment to a case, from its pane. Comments never change once added, as in VisionWeb. */
+  addCaseComment: (mid: string, id: string, body: string) => void
+  /** The case open in the pane beside its merchant's page, if any. */
+  casePane: { mid: string; id: string } | null
+  /** Set from the merchant page's address (?case=) by CasePaneFromAddress; open and close it with useCasePane. */
+  setCasePane: (pane: { mid: string; id: string } | null) => void
 
-  /** The merchant whose DQ Details dialog is open, and the tab it opens on. */
   /** The merchant and the detection queue whose DQ Details are open: the parameters that queue alerted on. */
   dqMid: string | null
   dqQueueId: string | null
-  openDqDetails: (mid: string, queueId: string) => void
+  /** Which of its parameters, and which alert, when DQ Details opens from one cycle or one past alert. */
+  dqView: DqView | null
+  openDqDetails: (mid: string, queueId: string, view?: DqView) => void
   closeDqDetails: () => void
 }
 
+
+/**
+ * DQ Details for part of a queue's alert: only these parameters, and the alert's own time and kind, such as one cycle
+ * today or one parameter in Alert History. Without it, DQ Details shows the queue's whole alert on the Report Date.
+ */
+export interface DqView {
+  codes?: readonly string[]
+  /** The alert's date and time, as the row shows it. */
+  when?: string
+  kind?: "Alert" | "Re-Alert"
+}
 
 const TitanContext = React.createContext<TitanState | null>(null)
 
@@ -139,7 +161,9 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
   const setWork = (mid: string, next: AlertStatus) =>
     setStatuses((prev) => ({ ...prev, ...Object.fromEntries(ALERTS.filter((a) => a.mid === mid).map((a) => [a.id, next])) }))
   const [dqMid, setDqMid] = React.useState<string | null>(null)
+  const [casePane, setCasePane] = React.useState<{ mid: string; id: string } | null>(null)
   const [dqQueueId, setDqQueueId] = React.useState<string | null>(null)
+  const [dqView, setDqView] = React.useState<DqView | null>(null)
 
   const value = React.useMemo<TitanState>(
     () => ({
@@ -220,27 +244,68 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
         setNotes((p) => ({ ...p, [mid]: (p[mid] ?? []).filter((n) => n.id !== id) }))
       },
       cases,
-      createCase: (mid) =>
-        setCases((p) => {
-          const list = p[mid] ?? []
-          const id = `CS-${105000 + list.length + 1}`
-          return {
-            ...p,
-            [mid]: [
-              { id, title: "New Case", open: true, meta: `Open · ${CURRENT_USER.name} · ${formatDateTime(new Date())} · created in Titan` },
-              ...list,
-            ],
-          }
-        }),
+      openCase: (mid, { comment, ...fields }) => {
+        const now = formatDateTime(new Date())
+        // VisionWeb numbers cases; the demo counts on from the highest.
+        const id = String(Math.max(105000, ...Object.values(cases).flat().map((c) => Number(c.id))) + 1)
+        const opened: RiskCase = {
+          ...fields,
+          id,
+          mid,
+          status: { group: "Open" },
+          createdBy: CURRENT_USER.name,
+          createdAt: now,
+          updatedAt: now,
+          comments: isBlank(comment) ? [] : [{ id: "c1", author: CURRENT_USER.name, dateTime: now, body: comment }],
+        }
+        log(mid, { action: `opened case ${id}.`, detail: fields.title, caseId: id })
+        setCases((p) => ({ ...p, [mid]: [opened, ...(p[mid] ?? [])] }))
+        return id
+      },
+      updateCase: (mid, id, { comment, ...fields }) => {
+        const now = formatDateTime(new Date())
+        log(mid, { action: isBlank(comment) ? `edited case ${id}.` : `edited case ${id} and added a comment.`, caseId: id })
+        setCases((p) => ({
+          ...p,
+          [mid]: (p[mid] ?? []).map((c) =>
+            c.id !== id
+              ? c
+              : {
+                  ...c,
+                  ...fields,
+                  updatedAt: now,
+                  comments: isBlank(comment)
+                    ? c.comments
+                    : [...c.comments, { id: `c${c.comments.length + 1}`, author: CURRENT_USER.name, dateTime: now, body: comment }],
+                }
+          ),
+        }))
+      },
+      addCaseComment: (mid, id, body) => {
+        const now = formatDateTime(new Date())
+        log(mid, { action: `commented on case ${id}.`, caseId: id })
+        setCases((p) => ({
+          ...p,
+          [mid]: (p[mid] ?? []).map((c) =>
+            c.id !== id
+              ? c
+              : { ...c, updatedAt: now, comments: [...c.comments, { id: `c${c.comments.length + 1}`, author: CURRENT_USER.name, dateTime: now, body }] }
+          ),
+        }))
+      },
+      casePane,
+      setCasePane,
       dqMid,
       dqQueueId,
-      openDqDetails: (mid, queueId) => {
+      dqView,
+      openDqDetails: (mid, queueId, view) => {
         setDqQueueId(queueId)
+        setDqView(view ?? null)
         setDqMid(mid)
       },
       closeDqDetails: () => setDqMid(null),
     }),
-    [reportDate, statuses, viewState, notes, activity, cases, dqMid, dqQueueId]
+    [reportDate, statuses, viewState, notes, activity, cases, casePane, dqMid, dqQueueId, dqView]
   )
 
   return <TitanContext.Provider value={value}>{children}</TitanContext.Provider>

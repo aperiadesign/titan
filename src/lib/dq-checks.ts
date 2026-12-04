@@ -48,13 +48,16 @@ export interface DqParameter {
   checks: DqCheck[]
 }
 
-/** What each Mastercard MVP parameter catches (the spec's "What it catches"). */
-export const MC_CATCHES: Record<ParamCode, string> = {
-  "P#C1": "The simple \"score is in the danger zone\" alert.",
-  "P#C2": "A sharp rise against the merchant's own history.",
-  "P#C5": "One transaction that MC saw as very different from normal.",
-  "P#C7": "A record level for this merchant.",
-  "P#C11": "The most alarming mix: riskier and bigger at once.",
+/**
+ * Each Mastercard MVP parameter's definition: the first sentence of "What it Discovers" in its doc under
+ * docs/mastercard-parameters/, word for word (scripts/mc-definitions.test.mjs checks it). Change the doc first.
+ */
+export const MC_DEFINITIONS: Record<ParamCode, string> = {
+  "P#C1": "P#C1 flags merchants whose current Mastercard Merchant Score has reached a risk band you choose, such as High or Critical.",
+  "P#C2": "P#C2 identifies merchants whose Mastercard Merchant Score over the Trailing 24 Hours is significantly higher than their own recent average.",
+  "P#C5": "P#C5 flags merchants whose Mastercard Merchant Score jumped sharply on a single transaction.",
+  "P#C7": "P#C7 flags merchants whose Mastercard Merchant Score Today is higher than at any point in the Prior 90 Days.",
+  "P#C11": "P#C11 flags merchants whose Net Amount Today is far above their own Average Daily Transaction Amount and whose Mastercard Merchant Score has risen at the same time.",
 }
 
 /** The number in a configured value: "≥ 40 points" is 40, "≥ $1,000.00" is 1000, "≥ +150% volume" is 150. */

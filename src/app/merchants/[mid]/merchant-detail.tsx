@@ -22,9 +22,14 @@ import { WorkActions, WorkLockBanner, WorkStatusBadge } from "@/components/titan
 import { McScoreCard } from "@/components/titan/mc-score-card"
 import { MerchantInfoCard } from "@/components/titan/merchant-info-card"
 import { MerchantNotes } from "@/components/titan/merchant-notes"
+import { MerchantCases } from "@/components/titan/merchant-cases"
 import { AlertHistory, AlertStatusGrid, TodaysCycles } from "@/components/titan/alert-activity"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { useTitan } from "@/lib/store"
+import { usePathname, useRouter } from "next/navigation"
+import { CasePaneFromAddress } from "@/components/titan/case-pane-address"
+import { PaneClose } from "@/components/titan/case-pane"
+import { caseHref, queueOfPath } from "@/lib/routes"
 import { alertsForMerchant, allAlertsForMerchant, MC_REASON_CODES, getMerchant, transactionsFor, type Merchant } from "@/lib/data"
 import { Amount } from "@/components/titan/numbers"
 
@@ -47,7 +52,7 @@ type AlertTab = "status" | "cycles" | "history"
 function AlertStatusCard({ merchant }: { merchant: Merchant }) {
   const [tab, setTab] = React.useState<AlertTab>("status")
   return (
-    // No gap of the card's own between its parts, as Transaction History: each grid's toolbar holds its own space.
+    // No gap of the card's own between its parts: each grid's toolbar holds its own space.
     <Card className="gap-0">
       <CardHeader>
         <CardTitle>Alerts</CardTitle>
@@ -126,10 +131,9 @@ const TXN_COLUMNS: ColumnDef<DataTableFeatures, Txn>[] = [
 ]
 
 /**
- * The merchant's transactions, a long list analysts search and narrow: a titled card holding the list toolbar (search,
- * Filter and Sort), the table with sorting headings, and its pager (Data Table: a list in a titled card is a Card with
- * its CardHeader title, then DataTableToolbar, then DataTableContent with card={false} and DataTablePagination as its
- * footer).
+ * The merchant's transactions, a long list analysts search and narrow: the list toolbar (search, Filter and Sort), the
+ * table with sorting headings, and its pager (Data Table: DataTableToolbar, then DataTableContent with card={false} and
+ * DataTablePagination as its footer). A tab's body in Cases and Transactions: no card of its own.
  */
 function TransactionHistory({ merchant }: { merchant: Merchant }) {
   const all = React.useMemo(() => transactionsFor(merchant), [merchant])
@@ -152,12 +156,7 @@ function TransactionHistory({ merchant }: { merchant: Merchant }) {
   )
   const sortFields = dataTableSortFields(table)
   return (
-    // No gap of the card's own between its parts: the toolbar holds the 16px under the title and over the headings, and
-    // the table runs straight into its pager.
-    <Card className="gap-0">
-      <CardHeader>
-        <CardTitle>Transaction History</CardTitle>
-      </CardHeader>
+    <div className="flex flex-col">
       {!isDataTableEmpty(table) && (
         <DataTableToolbar
           table={table}
@@ -174,13 +173,46 @@ function TransactionHistory({ merchant }: { merchant: Merchant }) {
         empty={{ title: "No Transactions" }}
         footer={<DataTablePagination table={table} />}
       />
+    </div>
+  )
+}
+
+type RecordTab = "cases" | "transactions"
+
+/**
+ * The merchant's cases and its transactions in one card, as Alerts holds its three lists: the tabs under the title
+ * (Card: tabs go inside the card), the chosen tab's list straight in the card to its edges. Transaction History opens first.
+ */
+function CasesAndTransactionsCard({ merchant }: { merchant: Merchant }) {
+  const [tab, setTab] = React.useState<RecordTab>("transactions")
+  return (
+    // No gap of the card's own between its parts, as Alerts: each list's toolbar holds its own space.
+    <Card className="gap-0">
+      <CardHeader>
+        <CardTitle>Cases and Transactions</CardTitle>
+      </CardHeader>
+      <CardContent className="pt-4">
+        <Tabs value={tab} onValueChange={(v) => setTab(v as RecordTab)}>
+          <TabsList>
+            <TabsTrigger value="transactions">Transaction History</TabsTrigger>
+            <TabsTrigger value="cases">Cases</TabsTrigger>
+          </TabsList>
+        </Tabs>
+      </CardContent>
+      {tab === "transactions" ? <TransactionHistory merchant={merchant} /> : <MerchantCases mid={merchant.mid} />}
     </Card>
   )
 }
 
 export function MerchantDetail({ mid }: { mid: string }) {
   const merchant = getMerchant(mid)!
-  const { merchantWork } = useTitan()
+  const { merchantWork, casePane } = useTitan()
+  const router = useRouter()
+  // The queue the page sits under, when opened from one: the case's own page stays under it too.
+  const queueId = queueOfPath(usePathname())
+  // With a case open beside it, the page is one of two panes and has its own Close, in its PageHeader's menu slot: it leaves the
+  // case on its own page.
+  const paneOpen = casePane?.mid === mid ? casePane : null
   // The merchant is worked here when a Mastercard queue alerted on it; a merchant only VisionWeb alerted on is worked
   // in VisionWeb.
   // The merchant's latest alert from each system: its state is where the merchant's work stands now. An alert that came
@@ -194,6 +226,7 @@ export function MerchantDetail({ mid }: { mid: string }) {
 
   return (
     <>
+      <CasePaneFromAddress mid={mid} />
       <PageHeader
         title={merchant.name}
         media={
@@ -225,15 +258,16 @@ export function MerchantDetail({ mid }: { mid: string }) {
             )}
           </>
         }
+        menu={paneOpen && <PaneClose label="Close Merchant" onClick={() => router.push(caseHref(paneOpen.mid, paneOpen.id, queueId))} />}
         properties={[
           // The merchant's work, first among its facts, read at a glance: its Work Status, with a lock while someone holds
-          // it, and how it was worked. Who holds it is the lock's and the banner's to say, so there is no Assignee. For a
-          // merchant only VisionWeb alerted on, it is VisionWeb's: Open in VisionWeb, the page's main action, says so.
+          // it. Who holds it is the lock's and the banner's to say, so there is no Assignee. Dispositions are each alert's
+          // outcome, so they are in Alert Status, per alert, not here. For a merchant only VisionWeb alerted on, it is
+          // VisionWeb's: Open in VisionWeb, the page's main action, says so.
           !!work && [
             "Work Status",
             <WorkStatusBadge key="work" work={work} />,
           ],
-          !!work?.dispositions?.length && ["Disposition", work.dispositions.join(", ")],
           ["MID", merchant.mid],
           // The code alone, to keep the header short: its category and the boarding date are in Account Details.
           ["MCC", merchant.mcc],
@@ -245,17 +279,17 @@ export function MerchantDetail({ mid }: { mid: string }) {
           VisionWeb alerted on, in VisionWeb. */}
       <WorkLockBanner work={work} system={mcAlert ? "Mastercard" : "VisionWeb"} />
 
-      {/* A main column and a side column (8/4), each card at its own height: the MC Score, the alerts and the
-          transactions in the main column; the merchant's facts and its notes in the side column, a third of the width so
-          a phone number or an owner's name fits on its line. The columns share no row, so no card is stretched to
-          match another and none holds an empty band. */}
+      {/* A main column and a side column (9/3), each card at its own height: the MC Score, the alerts and the
+          transactions in the main column, wide so its tables show more; the merchant's facts and its notes in the side
+          column. The columns share no row, so no card is stretched to match another and none holds an empty band. */}
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 @min-page-lg:grid-cols-12">
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-8">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-9">
           <McScoreCard merchant={merchant} />
           <AlertStatusCard merchant={merchant} />
-          <TransactionHistory merchant={merchant} />
+          {/* The merchant's cases and its transactions, a tab each, under its alerts. */}
+          <CasesAndTransactionsCard merchant={merchant} />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-4">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-3">
           <MerchantInfoCard merchant={merchant} />
           <MerchantNotes mid={merchant.mid} />
         </div>

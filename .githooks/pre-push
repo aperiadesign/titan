@@ -1,0 +1,3 @@
+#!/bin/sh
+# Runs Titan's checks before a push: ESLint (with aperia-ds5's rules), the CSS check against aperia-ds5, and their tests.
+npm run --silent check

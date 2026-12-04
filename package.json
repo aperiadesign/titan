@@ -6,13 +6,22 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "check:css": "node scripts/check-css.mjs",
+    "test:checks": "node --test scripts/*.test.mjs",
+    "check": "npm run lint && npm run check:css && npm run test:checks",
+    "prepare": "git config core.hooksPath .githooks || true"
   },
   "dependencies": {
+    "@tiptap/extensions": "^3.35.1",
+    "@tiptap/pm": "^3.35.1",
+    "@tiptap/react": "^3.35.1",
+    "@tiptap/starter-kit": "^3.35.1",
     "aperia-ds5": "^0.4.2",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "date-fns": "^4.4.0",
+    "dompurify": "^3.5.1",
     "lucide-react": "^1.70.0",
     "next": "^16.4.6",
     "next-themes": "^0.4.6",

@@ -5,13 +5,13 @@ import { Lock } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle, Badge, Button, toast } from "aperia-ds5"
 import { Checkbox } from "aperia-ds5"
-import { Field, FieldLabel, FieldSet, Separator } from "aperia-ds5"
+import { Field, FieldError, FieldLabel, FieldSet } from "aperia-ds5"
 import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "aperia-ds5"
 import { Textarea } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { CURRENT_USER, DISPOSITIONS, REPORT_DATE, type WorkState } from "@/lib/data"
 import { useTitan } from "@/lib/store"
-import { STATUS_BADGE, STATUS_LABEL, StatusBadge } from "./badges"
+import { MEANING_ALERT, STATUS_BADGE, STATUS_LABEL, StatusBadge } from "./badges"
 
 const POPOVER_WIDTH = 360
 
@@ -57,8 +57,8 @@ export function WorkStatusBadge({ work }: { work: WorkState }) {
 export function WorkLockBanner({ work, system }: { work?: WorkState; system: "Mastercard" | "VisionWeb" }) {
   if (!work || !lockedByOther(work)) return null
   return (
-    // A light amber, WIP's hue, so it reads with the locked WIP badge; the lock in WIP's own color. Then when it was locked.
-    <Alert role="status" className="border-amber-300 bg-amber-50 *:[svg]:text-status-wip">
+    // In progress's banner, so it reads with the locked WIP badge. Then when it was locked.
+    <Alert role="status" className={MEANING_ALERT.progress}>
       <Lock />
       <AlertTitle>
         Locked by {work.assignee}
@@ -126,6 +126,8 @@ function DispositionPopover({ mid }: { mid: string }) {
   const [open, setOpen] = React.useState(false)
   const [picked, setPicked] = React.useState<string[]>([])
   const [noteText, setNoteText] = React.useState("")
+  // Shown when Save is pressed with nothing picked, and gone as soon as a disposition is picked (ds5 Errors and Validation).
+  const [error, setError] = React.useState("")
 
   return (
     <Popover
@@ -135,6 +137,7 @@ function DispositionPopover({ mid }: { mid: string }) {
         if (next) {
           setPicked([])
           setNoteText("")
+          setError("")
         }
         setOpen(next)
       }}
@@ -142,17 +145,23 @@ function DispositionPopover({ mid }: { mid: string }) {
       <PopoverTrigger asChild>
         <Button>Set Disposition</Button>
       </PopoverTrigger>
-      {/* At the page's right edge, lined up with the button's end. */}
-      <PopoverContent align="end" style={{ width: POPOVER_WIDTH }}>
-        <PopoverHeader>
+      {/* At the page's right edge, lined up with the button's end. Two sections, each with its own 12px padding (a
+          popover's p-3), so the divider between them runs the popover's full width: the dispositions, then the note and
+          the buttons. */}
+      <PopoverContent align="end" className="gap-0 p-0" style={{ width: POPOVER_WIDTH }}>
+        <PopoverHeader className="px-3 pt-3">
           {/* The list it holds, as a section heading names it; the actions are the buttons. */}
           <PopoverTitle>Dispositions</PopoverTitle>
         </PopoverHeader>
-        {/* `contents`, so the form's parts take the popover's own 12px gap (Spacing and Sizes: a popover's p-3). */}
         <form
-          className="contents"
+          className="flex flex-col"
           onSubmit={(e) => {
             e.preventDefault()
+            if (picked.length === 0) {
+              setError("Pick at least one disposition.")
+              document.getElementById(`${uid}-${DISPOSITIONS[0]}`)?.focus()
+              return
+            }
             // In the list's order, whatever order they were picked in.
             const dispositions = DISPOSITIONS.filter((d) => picked.includes(d))
             submitDisposition(mid, dispositions)
@@ -162,35 +171,41 @@ function DispositionPopover({ mid }: { mid: string }) {
             setOpen(false)
           }}
         >
-          {/* One or more: a checkbox each. A divider between sections runs the panel's full width, out through its
-              12px padding; only a divider between items in a list stays inset. */}
-          <FieldSet aria-label="Dispositions">
+          {/* One or more: a checkbox each. */}
+          <FieldSet aria-label="Dispositions" aria-invalid={Boolean(error)} data-invalid={Boolean(error)} className="p-3">
             {DISPOSITIONS.map((d) => (
               <Field key={d} orientation="horizontal">
                 <Checkbox
                   id={`${uid}-${d}`}
                   checked={picked.includes(d)}
-                  onCheckedChange={(v) => setPicked((p) => (v === true ? [...p, d] : p.filter((x) => x !== d)))}
+                  aria-invalid={Boolean(error)}
+                  onCheckedChange={(v) => {
+                    setPicked((p) => (v === true ? [...p, d] : p.filter((x) => x !== d)))
+                    setError("")
+                  }}
                 />
                 <FieldLabel htmlFor={`${uid}-${d}`} className="font-normal">
                   {d}
                 </FieldLabel>
               </Field>
             ))}
+            <FieldError>{error}</FieldError>
           </FieldSet>
-          <Separator className="-mx-3 data-horizontal:w-[calc(100%+1.5rem)]" />
-          <Field>
-            <FieldLabel htmlFor={`note-${uid}`}>Note (Optional)</FieldLabel>
-            <Textarea id={`note-${uid}`} rows={3} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
-          </Field>
-          {/* A popover's form ends with Cancel in Outline, then the action. */}
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="outline" onClick={() => setOpen(false)}>
-              Cancel
-            </Button>
-            <Button type="submit" disabled={picked.length === 0}>
-              Save
-            </Button>
+          <div className="flex flex-col gap-3 border-t p-3">
+            <Field>
+              <FieldLabel htmlFor={`note-${uid}`}>Note (Optional)</FieldLabel>
+              <Textarea id={`note-${uid}`} rows={3} value={noteText} onChange={(e) => setNoteText(e.target.value)} />
+            </Field>
+            {/* A popover's form ends with Cancel in Outline, then the action. */}
+            <div className="flex justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+                Cancel
+              </Button>
+              {/* Enabled with nothing picked: pressing it says what is missing (ds5: keep the save button enabled). */}
+              <Button type="submit">
+                Save
+              </Button>
+            </div>
           </div>
         </form>
       </PopoverContent>

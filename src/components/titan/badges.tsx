@@ -3,6 +3,7 @@ import { Check, Loader } from "lucide-react"
 import { Badge } from "aperia-ds5"
 import { cn } from "@/lib/utils"
 import { BAND_LEVEL, mcBand, type McBand, type WorkStatus } from "@/lib/data"
+import type { CaseGroup } from "@/lib/cases"
 
 export const BAND_COLOR: Record<McBand, string> = {
   "Very Low": "#16a34a",
@@ -45,25 +46,39 @@ export function McBandBadge({ score, className }: { score: number; className?: s
 
 export const STATUS_LABEL: Record<WorkStatus, string> = { unworked: "Unworked", wip: "WIP", worked: "Worked" }
 
-export const STATUS_BG: Record<WorkStatus, string> = {
-  // Hover darkens rather than fades, so the white text keeps its contrast.
-  unworked: "bg-status-unworked hover:brightness-90",
-  wip: "bg-status-wip hover:brightness-90",
-  worked: "bg-status-worked hover:brightness-90",
-}
-
 export function StatusIcon({ status, className }: { status: WorkStatus; className?: string }) {
   if (status === "wip") return <Loader className={className} />
   if (status === "worked") return <Check className={className} />
   return null
 }
 
-/** Each work status's badge classes: the solid status fill with white text, the same color as its Disposition button. */
+/**
+ * What a status means, the one thing that sets its color (titan.css): every status in Titan maps to one of these, so a
+ * color means the same on a work status, a case's status and a queue's.
+ */
+export type StatusMeaning = "attention" | "progress" | "paused" | "settled"
+
+/** Each meaning's badge: a solid fill. Progress is a bright amber with dark text, so work in progress stands out. */
+export const MEANING_BADGE: Record<StatusMeaning, string> = {
+  attention: "bg-status-attention text-white",
+  progress: "bg-amber-300 text-amber-950",
+  paused: "bg-status-paused text-white",
+  settled: "bg-status-settled text-white",
+}
+
+/** Each meaning's banner, for an Alert about a record in that state, such as a merchant someone else has locked. */
+export const MEANING_ALERT: Partial<Record<StatusMeaning, string>> = {
+  progress: "border-amber-300 bg-amber-50 dark:border-amber-300/40 dark:bg-amber-950 *:[svg]:text-status-progress",
+}
+
+/** Each work status's meaning: Unworked needs someone, WIP is being worked, Worked is done. */
+export const WORK_MEANING: Record<WorkStatus, StatusMeaning> = { unworked: "attention", wip: "progress", worked: "settled" }
+
+/** Each work status's badge classes, with room for its icon. */
 export const STATUS_BADGE: Record<WorkStatus, string> = {
-  unworked: "gap-1 bg-status-unworked text-white",
-  // WIP is a bright amber, with dark text for contrast, so a lock in progress stands out (the lock banner shares it).
-  wip: "gap-1 bg-amber-300 text-amber-950",
-  worked: "gap-1 bg-status-worked text-white",
+  unworked: `gap-1 ${MEANING_BADGE[WORK_MEANING.unworked]}`,
+  wip: `gap-1 ${MEANING_BADGE[WORK_MEANING.wip]}`,
+  worked: `gap-1 ${MEANING_BADGE[WORK_MEANING.worked]}`,
 }
 
 /** A work status that cannot change here, such as a VisionWeb queue's alert, worked in VisionWeb. Its Disposition and
@@ -98,3 +113,22 @@ export function CountBadge({ count, active }: { count: number; active?: boolean 
     </span>
   )
 }
+
+/** Each case status group's meaning: a Reopened case needs someone again, an Open one is being investigated, On Hold
+ * waits on management, Closed is done. */
+export const CASE_MEANING: Record<CaseGroup, StatusMeaning> = {
+  Reopened: "attention",
+  Open: "progress",
+  "On Hold": "paused",
+  Closed: "settled",
+}
+
+export const CASE_BADGE: Record<CaseGroup, string> = {
+  Reopened: MEANING_BADGE[CASE_MEANING.Reopened],
+  Open: MEANING_BADGE[CASE_MEANING.Open],
+  "On Hold": MEANING_BADGE[CASE_MEANING["On Hold"]],
+  Closed: MEANING_BADGE[CASE_MEANING.Closed],
+}
+
+/** A setting that is on, such as an Active queue or a parameter in use: settled, as a done status is. */
+export const ON_BADGE = `rounded-full ${MEANING_BADGE.settled}`

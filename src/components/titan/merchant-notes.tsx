@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Ellipsis, Inbox, Pencil, Settings, Trash2 } from "lucide-react"
 
-import { Avatar, AvatarFallback, Badge, Button, Separator, Textarea, toast } from "aperia-ds5"
+import { Avatar, AvatarFallback, Badge, Button, Field, FieldError, Separator, Textarea, toast } from "aperia-ds5"
 import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "aperia-ds5"
 import { initials } from "aperia-ds5/format"
 import { cn } from "@/lib/utils"
@@ -119,7 +119,7 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
  *  regular, then when, and the queue that alerted, the dispositions set or a deleted note, in full. A person shows their
  *  picture; System, a gear. Under it a line runs to the entry's bottom edge (no bottom padding, so it reaches it), toward
  *  the next entry; the last has none. */
-function ActivityItem({ entry, last }: { entry: Activity; last: boolean }) {
+export function ActivityItem({ entry, last }: { entry: Activity; last: boolean }) {
   const queue = entry.queueId ? getQueue(entry.queueId) : undefined
   return (
     <Item className={cn(!last && "pb-0")}>
@@ -142,16 +142,20 @@ function ActivityItem({ entry, last }: { entry: Activity; last: boolean }) {
         {!last && <Separator orientation="vertical" className="-mb-[20px] min-h-0 flex-1 data-vertical:self-center" />}
       </ItemMedia>
       <ItemContent>
+        {/* A sentence that wraps, not a one-line title: all of it in one span, as ItemTitle keeps loose text to one line
+            that ends in "…" (endWithEllipsis), which broke the line inside the actor's name. Raised with aperia-ds5. */}
         <ItemTitle className="block font-normal">
-          <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
-          {/* A status change's "from" and "to" step back, so the two statuses read first. */}
-          {entry.change ? (
-            <>
-              {" "}
-              <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
-              <span className="text-muted-foreground">to</span> {entry.change.to}.
-            </>
-          ) : null}
+          <span>
+            <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
+            {/* A status change's "from" and "to" step back, so the two statuses read first. */}
+            {entry.change ? (
+              <>
+                {" "}
+                <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
+                <span className="text-muted-foreground">to</span> {entry.change.to}.
+              </>
+            ) : null}
+          </span>
         </ItemTitle>
         <ItemDescription>{entry.dateTime}</ItemDescription>
         {queue && (
@@ -192,6 +196,9 @@ export function MerchantNotes({ mid }: { mid: string }) {
   const { notes, activity, addNote } = useTitan()
   const [tab, setTab] = React.useState<"notes" | "activity">("notes")
   const [draft, setDraft] = React.useState("")
+  // Shown when Add Note is pressed with no note, and gone as soon as the note changes (ds5 Errors and Validation).
+  const [error, setError] = React.useState("")
+  const noteId = React.useId()
   const list = notes[mid] ?? []
   const log = activity[mid] ?? []
 
@@ -223,14 +230,32 @@ export function MerchantNotes({ mid }: { mid: string }) {
             className="flex flex-col items-end gap-2"
             onSubmit={(e) => {
               e.preventDefault()
-              if (!draft.trim()) return
+              if (!draft.trim()) {
+                setError("Enter a note.")
+                document.getElementById(noteId)?.focus()
+                return
+              }
               addNote(mid, draft.trim())
               toast.success("Note added.")
               setDraft("")
             }}
           >
-            <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} rows={3} aria-label="Add a note" />
-            <Button type="submit" disabled={!draft.trim()}>
+            <Field data-invalid={Boolean(error)}>
+              <Textarea
+                id={noteId}
+                value={draft}
+                onChange={(e) => {
+                  setDraft(e.target.value)
+                  setError("")
+                }}
+                rows={3}
+                aria-label="Add a note"
+                aria-invalid={Boolean(error)}
+              />
+              <FieldError>{error}</FieldError>
+            </Field>
+            {/* Enabled while the note is empty: pressing it says what is missing (ds5: keep the save button enabled). */}
+            <Button type="submit">
               Add Note
             </Button>
           </form>

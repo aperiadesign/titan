@@ -1,4 +1,4 @@
-import { PARAMETERS, VW_PARAMETERS, type ParamCode } from "./data"
+import { VW_PARAMETERS, type ParamCode } from "./data"
 
 /** A DQ Assignment as its DMN upload defines it: who it covers, which merchants it evaluates and how they alert. */
 export interface DqAssignment {
@@ -151,6 +151,3 @@ DQ_ASSIGNMENTS.push(
 )
 
 export const dqAssignmentFor = (queueId: string) => DQ_ASSIGNMENTS.find((a) => a.queueId === queueId)
-
-/** A parameter's name: Mastercard's or VisionWeb's. */
-export const parameterName = (code: string) => PARAMETERS[code as ParamCode]?.name ?? VW_PARAMETERS[code]?.name ?? code

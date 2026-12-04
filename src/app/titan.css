@@ -12,12 +12,19 @@
   --chart-3: #951b19;
   --chart-4: #16a34a;
   --chart-5: #ca8a04;
-  /* Unworked is violet (Tailwind violet 600): waiting for review, in a hue of its own, not the primary blue, so a
-     status never reads as a link or a button; white text on it passes AA (5.7:1). WIP and Worked are a shade deeper than Tailwind amber/green 600, so white text on
-     them passes AA (4.9:1 and 5.0:1); the WIP badge itself is a bright amber with dark text (badges.tsx). */
-  --status-unworked: #7c3aed;
-  --status-wip: #a16207;
-  --status-worked: #15803d;
+  /* Status colors, by meaning: one color is one meaning on every status in Titan (a work status, a case's status, a
+     queue's), so badges that look alike never say opposite things. Each map in badges.tsx picks a meaning, never a color.
+     - Attention, violet 600: someone has to act (Unworked, a Reopened case). Its own hue, not the primary blue, so it never
+       reads as a link or a button.
+     - Progress, amber: being worked (WIP, an Open case). The badge is a bright amber with dark text (badges.tsx); this
+       deeper amber is for its icons and lines.
+     - Paused, zinc 500: waiting on something outside (an On Hold case).
+     - Settled, green 700: nothing left to do (Worked, a Closed case, an Active queue, a parameter that is on).
+     White text passes AA on attention, paused and settled (5.7, 4.8 and 5.0:1). */
+  --status-attention: #7c3aed;
+  --status-progress: #a16207;
+  --status-paused: #71717a;
+  --status-settled: #15803d;
   /* Avatar colours: a pale fill with deep text. Each person always gets the same pair (lib/avatar-colors.ts). */
   --avatar-1: #e0f2fe;
   --avatar-1-foreground: #075985;
@@ -35,20 +42,44 @@
   --avatar-7-foreground: #9a3412;
   --avatar-8: #ecfccb;
   --avatar-8-foreground: #3f6212;
-  /* Titan's sidebar sits on its gradient (below); the selected page is a white pill with primary text. */
-  --sidebar: transparent;
-  --sidebar-foreground: #fafafa;
-  --sidebar-primary: #ffffff;
-  --sidebar-primary-foreground: #0058cc;
-  --sidebar-accent: rgba(255, 255, 255, 0.08);
-  --sidebar-accent-foreground: #fafafa;
-  --sidebar-border: rgba(255, 255, 255, 0.12);
+}
+
+/* Dark: every color above has its Dark value here (ds5 Color: each app color works in Light and in Dark), checked by
+   scripts/dark-colors.test.mjs. Charts and avatars turn lighter on the dark cards; avatars flip to a deep fill with pale
+   text. The status fills keep white text, so they stay; progress's icons and lines turn a lighter amber to read on Dark. */
+.dark {
+  --chart-1: #6b8fe6;
+  --chart-2: #f59e5b;
+  --chart-3: #e5605b;
+  --chart-4: #22c55e;
+  --chart-5: #eab308;
+  --status-attention: #7c3aed;
+  --status-progress: #fbbf24;
+  --status-paused: #71717a;
+  --status-settled: #15803d;
+  --avatar-1: #0c4a6e;
+  --avatar-1-foreground: #bae6fd;
+  --avatar-2: #064e3b;
+  --avatar-2-foreground: #a7f3d0;
+  --avatar-3: #78350f;
+  --avatar-3-foreground: #fde68a;
+  --avatar-4: #881337;
+  --avatar-4-foreground: #fecdd3;
+  --avatar-5: #4c1d95;
+  --avatar-5-foreground: #ddd6fe;
+  --avatar-6: #134e4a;
+  --avatar-6-foreground: #99f6e4;
+  --avatar-7: #7c2d12;
+  --avatar-7-foreground: #fed7aa;
+  --avatar-8: #365314;
+  --avatar-8-foreground: #d9f99d;
 }
 
 @theme inline {
-  --color-status-unworked: var(--status-unworked);
-  --color-status-wip: var(--status-wip);
-  --color-status-worked: var(--status-worked);
+  --color-status-attention: var(--status-attention);
+  --color-status-progress: var(--status-progress);
+  --color-status-paused: var(--status-paused);
+  --color-status-settled: var(--status-settled);
   /* One-sided hairlines drawn as inset shadows, so they take no layout space. */
   --inset-shadow-edge-t: inset 0 1px 0 0 var(--border);
   --inset-shadow-edge-b: inset 0 -1px 0 0 var(--border);
@@ -63,12 +94,6 @@
   }
 }
 
-/* Titan's sidebar gradient. */
-.titan-sidebar-bg,
-[data-sidebar="sidebar"][data-mobile="true"] {
-  background: linear-gradient(180deg, #003a7a 0%, #002454 55%, #001a40 100%);
-}
-
 /* Toasts hug their content (Figma: Titan - 31) and stay right-aligned in the top-right stack. */
 [data-sonner-toaster] [data-sonner-toast][data-styled="true"].titan-toast {
   width: fit-content;
@@ -79,13 +104,5 @@
   padding: 16px 17px;
   gap: 8px;
   font-size: 14px;
-  font-weight: 500;
-}
-
-/* Titan's selected page in the sidebar is a white pill with primary text. Set here, not as a className on
-   SidebarMenuButton, because a className there renders differently on the server and the client. */
-.titan-sidebar-bg [data-sidebar="menu-button"][data-active="true"] {
-  background-color: var(--sidebar-primary);
-  color: var(--sidebar-primary-foreground);
   font-weight: 500;
 }
