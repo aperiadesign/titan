@@ -1,7 +1,7 @@
 "use client"
 
 import * as React from "react"
-import { ExternalLink } from "lucide-react"
+import { Columns2, ExternalLink } from "lucide-react"
 
 import { Button, FieldLegend, FieldSet, ItemGroup, ReasonTooltip, SheetFooter, type useSheet } from "aperia-ds5"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "aperia-ds5"
@@ -15,10 +15,11 @@ import { PersonName } from "./person"
 import { canEditCase, caseLog, type RiskCase } from "@/lib/cases"
 import { CURRENT_USER } from "@/lib/data"
 import { useTitan } from "@/lib/store"
+import { useCasePane } from "./case-pane-address"
 
 /**
- * A merchant's case in a sheet, the one Add Case opens in: a new case's form, or a case to read, comment on and, for its
- * opener, edit. Edit Case turns the same sheet into the case's form; saving or cancelling it comes back to the case.
+ * A merchant's case in a sheet, the one Add Case opens in: a new case's form, or a quick look at a case to read, comment
+ * on and, for its opener, edit, with Open in Split View for more room. Edit Case turns the same sheet into the case's form; saving or cancelling it comes back to the case.
  */
 export function CaseRecordSheet({ mid, sheet }: { mid: string; sheet: ReturnType<typeof useSheet<RiskCase | null>> }) {
   const { cases } = useTitan()
@@ -31,6 +32,7 @@ export function CaseRecordSheet({ mid, sheet }: { mid: string; sheet: ReturnType
   const setEditing = (on: boolean) => setEditingKey(on ? sheet.key : null)
   const editable = !c || canEditCase(c, CURRENT_USER.name)
   const form = !c || editing
+  const casePane = useCasePane(mid)
 
   return (
     <PaneSheet
@@ -38,6 +40,25 @@ export function CaseRecordSheet({ mid, sheet }: { mid: string; sheet: ReturnType
       // Closing the case's form goes back to the case; closing the case closes the sheet.
       onOpenChange={(next) => (!next && c && editing ? setEditing(false) : sheet.onOpenChange(next))}
       title={!c ? "Add Case" : editing ? "Edit Case" : c.title}
+      // A quick look stays in the sheet; for more room, the case moves to the split view beside the merchant, where Back
+      // closes it and its address can be shared.
+      actions={
+        c &&
+        !editing && (
+          // Only where two panes fit: on a phone the sheet already fills the screen, as a pane would.
+          <Button
+            variant="ghost"
+            size="sm"
+            className="hidden md:inline-flex"
+            onClick={() => {
+              sheet.onOpenChange(false)
+              casePane.open(c.id)
+            }}
+          >
+            <Columns2 /> Open in Split View
+          </Button>
+        )
+      }
     >
       {form ? (
         <CaseForm

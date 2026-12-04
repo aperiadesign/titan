@@ -279,7 +279,6 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
               : {
                   ...c,
                   ...fields,
-                  status: fields.status ?? c.status,
                   updatedAt: now,
                   comments: isBlank(comment)
                     ? c.comments

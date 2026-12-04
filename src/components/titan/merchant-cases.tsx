@@ -55,14 +55,12 @@ import {
   CASE_OWNERSHIP_GROUPS,
   CASE_PEOPLE,
   CASE_PRIORITIES,
-  CASE_STATUSES,
   COMMENT_MAX,
   canEditCase,
   caseIssues,
   draftOf,
   isRequired,
   newCaseDraft,
-  statusLabel,
   type CaseDraft,
   type CaseStatus,
   type RiskCase,
@@ -276,7 +274,7 @@ export function CaseForm({
     >
       {/* The case's details; for a new case, its first comment under them, each section under its title with a full-width
           line between (FormSection). Editing has the details alone, so they take no title. Only what Titan can change is
-          here; a new case starts Open, so Status shows only when editing. */}
+          here: Status is VisionWeb's, set only there, so it shows on the case and never in this form. */}
       <FieldGroup>
         <FormSection title={record ? undefined : "Details"}>
             <Field data-invalid={Boolean(errors.title)}>
@@ -292,15 +290,6 @@ export function CaseForm({
               />
               <FieldError>{errors.title}</FieldError>
             </Field>
-            {/* Editing a case changes its status too; a new case starts Open. */}
-            {record && draft.status && (
-              <div className="grid gap-6 sm:grid-cols-2">
-                <Field>
-                  <FieldLabel htmlFor="case-status">Status</FieldLabel>
-                  <CaseStatusSelect id="case-status" value={draft.status} onChange={(v) => set("status", v)} disabled={readOnly} />
-                </Field>
-              </div>
-            )}
             <div className="grid gap-6 sm:grid-cols-2">
               <PickField
                 id="case-priority"
@@ -439,40 +428,6 @@ export function CaseCommentList({ comments }: { comments: RiskCase["comments"] }
         </React.Fragment>
       ))}
     </ItemGroup>
-  )
-}
-
-/** A case's status, from VisionWeb's Statuses list: each group, then the statuses inside it, named as VisionWeb names them. */
-export function CaseStatusSelect({
-  id,
-  value,
-  onChange,
-  disabled,
-  className,
-}: {
-  id: string
-  value: CaseStatus
-  onChange: (value: CaseStatus) => void
-  disabled?: boolean
-  className?: string
-}) {
-  return (
-    <Select
-      value={statusLabel(value)}
-      onValueChange={(v) => onChange(CASE_STATUSES.find((s) => statusLabel(s) === v) ?? value)}
-      disabled={disabled}
-    >
-      <SelectTrigger id={id} className={cn("w-full", className)}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        {CASE_STATUSES.map((s) => (
-          <SelectItem key={statusLabel(s)} value={statusLabel(s)}>
-            {statusLabel(s)}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }
 
