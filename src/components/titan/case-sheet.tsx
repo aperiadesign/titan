@@ -3,10 +3,11 @@
 import * as React from "react"
 import { Columns2, ExternalLink } from "lucide-react"
 
-import { Button, FieldLegend, FieldSet, ItemGroup, ReasonTooltip, SheetFooter, type useSheet } from "aperia-ds5"
+import { Button, FieldLegend, FieldSet, ItemGroup, SheetFooter, type useSheet } from "aperia-ds5"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "aperia-ds5"
 import { formatDate } from "aperia-ds5/format"
 import { DetailRow, DetailSection } from "@/components/recipes/detail-section"
+import { ReasonAction } from "@/components/recipes/reason-action"
 import { CaseCommentForm, emptyState, lines } from "./case-pane"
 import { CaseCommentList, CaseForm, CaseStatusBadge, NONE } from "./merchant-cases"
 import { ActivityItem } from "./merchant-notes"
@@ -161,13 +162,13 @@ function CaseRead({ mid, c, editable, onEdit }: { mid: string; c: RiskCase; edit
           </div>
         </div>
       </div>
-      <SheetFooter className="flex-row flex-wrap justify-end sm:flex-nowrap">
+      <SheetFooter>
         {/* Shown to everyone, so the case's actions stay in one place; the tooltip says why for anyone but its opener. */}
-        <ReasonTooltip reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
+        <ReasonAction reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
           <Button variant="outline" onClick={onEdit} disabled={!editable}>
             Edit Case
           </Button>
-        </ReasonTooltip>
+        </ReasonAction>
         {/* The case is worked in VisionWeb (a demo link, as elsewhere). */}
         <Button asChild>
           <a href="#" onClick={(e) => e.preventDefault()}>
