@@ -155,7 +155,7 @@ export function PaneSheet({
               </SheetHeader>
             )}
             <SheetClose asChild>
-              <Button variant="ghost" size="icon-sm" className="absolute top-3 right-3" aria-label="Close">
+              <Button variant="ghost" size="icon-sm" className="absolute top-3.5 right-3" aria-label="Close">
                 <X />
               </Button>
             </SheetClose>
