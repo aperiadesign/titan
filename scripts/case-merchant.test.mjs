@@ -34,3 +34,18 @@ test("a case shows the same cards in its sheet as in its pane", () => {
   assert.doesNotMatch(sheet, /<(DetailSection|TabsList|FieldSet)\b/,
     "Build no section of the case in case-sheet.tsx: use the cards from case-pane.tsx, so the sheet and the pane cannot drift apart")
 })
+
+test("a case's Details lead its one column, and sit beside its Comments from the large width", () => {
+  const pane = fs.readFileSync(path.join(ROOT, "src/components/titan/case-pane.tsx"), "utf8")
+  const details = pane.match(/<CaseDetailsCard c=\{c\} className="([^"]*)"/)?.[1] ?? ""
+  assert.match(details, /(^|\s)order-first(\s|$)/,
+    "Give the case's CaseDetailsCard order-first, so on a phone and in the narrow pane its Details come before its Comments")
+  assert.match(details, /@min-page-lg:order-none/,
+    "Give the case's CaseDetailsCard @min-page-lg:order-none, so from the large width it keeps its place in the side column")
+  // The side column holding Details: dissolved below the large width, so Details can move ahead of the main column.
+  const column = pane.match(/<div className="([^"]*)">\s*<CaseDetailsCard c=\{c\} className=/)?.[1] ?? ""
+  assert.match(column, /(^|\s)contents(\s|$)/,
+    "Make the column around the case's Details display: contents below the large width, or order-first cannot move Details above Comments")
+  assert.match(column, /@min-page-lg:grid/, "Make the column around the case's Details a grid from the large width, beside the Comments")
+  assert.match(column, /@min-page-lg:col-span-3/, "Keep the column around the case's Details 3 of 12 wide from the large width")
+})
