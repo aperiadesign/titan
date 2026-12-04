@@ -35,9 +35,32 @@ test("a case's sheet shows its page header's facts, from the one list, and Detai
   assert.match(sheet, /useCaseProperties\(mid, c\)[\s\S]*?<PageProperty\b/,
     "Show the case's facts at the top of its sheet as PageProperty items from useCaseProperties(mid, c), as its page header shows them")
   const details = src.slice(src.indexOf("export function CaseDetailsCard("), src.indexOf("\n}\n", src.indexOf("export function CaseDetailsCard(")))
-  for (const label of ["Case ID", "Status", "Priority", "Assigned To", "Follow-up", "Opened By", "Opened On"])
+  for (const label of ["Case ID", "Status", "Priority", "Assigned To", "Follow-up"])
     assert.doesNotMatch(details, new RegExp(`label="${label}"`),
       `Leave "${label}" out of CaseDetailsCard: it is one of the case's facts, shown above the cards on its page and in its sheet`)
+})
+
+// Who opened a case and when are its history, not a fact to act on: they sit last in Details, beside Last Updated, not in
+// the page header (owner, 2026-12-04).
+test("a case's Opened By and Opened On sit in its Details, before Last Updated, not among its facts", () => {
+  const props = properties(src)
+  for (const label of ["Opened By", "Opened On"])
+    assert.doesNotMatch(props, new RegExp(`"${label}"`),
+      `Leave "${label}" out of useCaseProperties: put it in CaseDetailsCard, before Last Updated, with the case's history`)
+  const details = src.slice(src.indexOf("export function CaseDetailsCard("), src.indexOf("\n}\n", src.indexOf("export function CaseDetailsCard(")))
+  const order = ["Opened By", "Opened On", "Last Updated"].map((l) => details.indexOf(`label="${l}"`))
+  assert.ok(order.every((i) => i >= 0) && order[0] < order[1] && order[1] < order[2],
+    "List Opened By, Opened On, then Last Updated as the last rows of CaseDetailsCard, so a case's history reads in order")
+})
+
+// In the sheet, a wrapping row of facts left Follow-up alone on a second line (owner, 2026-12-04): the sheet lays them out
+// in even columns instead.
+test("a case's sheet lays its facts out in even columns, so none sits alone on a line", () => {
+  const sheet = fs.readFileSync(path.join(ROOT, "src/components/titan/case-sheet.tsx"), "utf8")
+  const dl = sheet.match(/<dl className="([^"]*)"/)?.[1] ?? ""
+  assert.match(dl, /(^|\s)grid-cols-2(\s|$)/, "Lay the sheet's facts out in a grid of 2 columns on a phone")
+  assert.match(dl, /(^|\s)sm:grid-cols-3(\s|$)/, "Lay the sheet's facts out in 3 columns from sm, so its 6 facts fill two rows")
+  assert.doesNotMatch(dl, /sm:flex/, "Do not let the sheet's facts wrap as a row: in the narrow sheet the last one sat alone on its line")
 })
 
 test("a case shows the same cards in its sheet as in its pane", () => {

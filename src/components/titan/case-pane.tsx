@@ -103,7 +103,7 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
   const properties = useCaseProperties(mid, c)
   return (
     <>
-      {/* The case's facts, its ID and who opened it when included, as properties: label over value, one row of them. */}
+      {/* The case's facts, as properties: label over value, one row of them. */}
       <PageHeader
         title={c.title}
         actions={
@@ -171,8 +171,6 @@ export function useCaseProperties(mid: string, c: RiskCase): [string, React.Reac
     ["Priority", c.priority],
     ["Assigned To", <PersonName key="assignee" name={c.assignee || undefined} />],
     ["Follow-up", c.followUp ? formatDate(c.followUp) : NONE],
-    ["Opened By", <PersonName key="opener" name={c.createdBy} />],
-    ["Opened On", <span key="opened" className="tabular-nums">{c.createdAt}</span>],
   ]
 }
 
@@ -191,6 +189,13 @@ export function CaseDetailsCard({ c, className }: { c: RiskCase; className?: str
           <DetailRow label="Issues" wide>{lines(c.issues)}</DetailRow>
           <DetailRow label="Actions" wide>{lines(c.actions)}</DetailRow>
           <DetailRow label="Outcome">{c.outcome || NONE}</DetailRow>
+          {/* Who opened the case and when, then when it last changed: the record's history, last in its details. */}
+          <DetailRow label="Opened By">
+            <PersonName name={c.createdBy} />
+          </DetailRow>
+          <DetailRow label="Opened On">
+            <span className="tabular-nums">{c.createdAt}</span>
+          </DetailRow>
           <DetailRow label="Last Updated" wide>{c.updatedAt}</DetailRow>
         </DetailSection>
       </CardContent>
