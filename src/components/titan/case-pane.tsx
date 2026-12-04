@@ -168,6 +168,8 @@ export function useCaseProperties(mid: string, c: RiskCase): [string, React.Reac
     ],
     ["Case ID", <span key="id" className="tabular-nums">{c.id}</span>],
     ["Status", <CaseStatusBadge key="status" status={c.status} />],
+    // What the case came to, beside its status, as VisionWeb sets both.
+    ["Outcome", c.outcome || NONE],
     ["Priority", c.priority],
     ["Assigned To", <PersonName key="assignee" name={c.assignee || undefined} />],
     ["Follow-up", c.followUp ? formatDate(c.followUp) : NONE],
@@ -185,10 +187,9 @@ export function CaseDetailsCard({ c, className }: { c: RiskCase; className?: str
       <CardContent>
         {/* The same rows as Merchant Information: side by side with room, the label over its value without. */}
         <DetailSection>
-          <DetailRow label="Ownership Group" wide>{c.ownershipGroup}</DetailRow>
-          <DetailRow label="Issues" wide>{lines(c.issues)}</DetailRow>
-          <DetailRow label="Actions" wide>{lines(c.actions)}</DetailRow>
-          <DetailRow label="Outcome">{c.outcome || NONE}</DetailRow>
+          <DetailRow label="Ownership Group">{c.ownershipGroup}</DetailRow>
+          <DetailRow label="Issues">{lines(c.issues)}</DetailRow>
+          <DetailRow label="Actions">{lines(c.actions)}</DetailRow>
           {/* Who opened the case and when, then when it last changed: the record's history, last in its details. */}
           <DetailRow label="Opened By">
             <PersonName name={c.createdBy} />
@@ -196,7 +197,7 @@ export function CaseDetailsCard({ c, className }: { c: RiskCase; className?: str
           <DetailRow label="Opened On">
             <span className="tabular-nums">{c.createdAt}</span>
           </DetailRow>
-          <DetailRow label="Last Updated" wide>{c.updatedAt}</DetailRow>
+          <DetailRow label="Last Updated">{c.updatedAt}</DetailRow>
         </DetailSection>
       </CardContent>
     </Card>

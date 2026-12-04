@@ -28,6 +28,14 @@ test("the case's page header lists its Merchant first, linked to the merchant's 
 
 // The sheet mirrors the page: the page header's facts lead it, then the same cards (owner, 2026-12-04). The facts had
 // been folded into the sheet's Details card, so the two showed them in different places.
+// A case's Outcome is one of its facts, beside its Status, not a detail (owner, 2026-12-04).
+test("a case's Outcome is one of its facts, right after its Status", () => {
+  const props = properties(src)
+  const labels = [...props.matchAll(/^\s*\[\s*"([^"]+)"/gm)].map((m) => m[1])
+  assert.equal(labels[labels.indexOf("Status") + 1], "Outcome",
+    'List "Outcome" right after "Status" in useCaseProperties (src/components/titan/case-pane.tsx), not in CaseDetailsCard')
+})
+
 test("a case's sheet shows its page header's facts, from the one list, and Details holds no fact twice", () => {
   const sheet = fs.readFileSync(path.join(ROOT, "src/components/titan/case-sheet.tsx"), "utf8")
   assert.match(src, /<PageHeader[\s\S]*?properties=\{properties\}/,
@@ -35,7 +43,7 @@ test("a case's sheet shows its page header's facts, from the one list, and Detai
   assert.match(sheet, /useCaseProperties\(mid, c\)[\s\S]*?<PageProperty\b/,
     "Show the case's facts at the top of its sheet as PageProperty items from useCaseProperties(mid, c), as its page header shows them")
   const details = src.slice(src.indexOf("export function CaseDetailsCard("), src.indexOf("\n}\n", src.indexOf("export function CaseDetailsCard(")))
-  for (const label of ["Case ID", "Status", "Priority", "Assigned To", "Follow-up"])
+  for (const label of ["Case ID", "Status", "Outcome", "Priority", "Assigned To", "Follow-up"])
     assert.doesNotMatch(details, new RegExp(`label="${label}"`),
       `Leave "${label}" out of CaseDetailsCard: it is one of the case's facts, shown above the cards on its page and in its sheet`)
 })
@@ -59,7 +67,7 @@ test("a case's sheet lays its facts out in even columns, so none sits alone on a
   const sheet = fs.readFileSync(path.join(ROOT, "src/components/titan/case-sheet.tsx"), "utf8")
   const dl = sheet.match(/<dl className="([^"]*)"/)?.[1] ?? ""
   assert.match(dl, /(^|\s)grid-cols-2(\s|$)/, "Lay the sheet's facts out in a grid of 2 columns on a phone")
-  assert.match(dl, /(^|\s)sm:grid-cols-3(\s|$)/, "Lay the sheet's facts out in 3 columns from sm, so its 6 facts fill two rows")
+  assert.match(dl, /(^|\s)sm:grid-cols-3(\s|$)/, "Lay the sheet's facts out in 3 columns from sm, so they line up in columns")
   assert.doesNotMatch(dl, /sm:flex/, "Do not let the sheet's facts wrap as a row: in the narrow sheet the last one sat alone on its line")
 })
 

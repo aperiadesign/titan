@@ -83,7 +83,7 @@ function CaseRead({ mid, c, editable, onEdit }: { mid: string; c: RiskCase; edit
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
         {/* The sheet's header holds only the title, so the facts lead its body, label over value as in PageHeader. The sheet
             is narrower than a page, where a wrapping row left one fact alone on its line: two even columns on a phone,
-            three from sm, so every row is full. */}
+            three from sm, so the facts line up in columns. */}
         <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:grid-cols-3">
           {properties.map(([label, value]) => (
             <PageProperty key={label} label={label}>
