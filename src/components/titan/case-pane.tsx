@@ -156,26 +156,70 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-9">
           <CaseCommentsCard mid={mid} c={c} canComment={editable} />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-3">
-          <Card>
-            <CardHeader>
-              <CardTitle>Details</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {/* The same rows as Merchant Information: side by side with room, the label over its value without. */}
-              <DetailSection>
-                <DetailRow label="Ownership Group" wide>{c.ownershipGroup}</DetailRow>
-                <DetailRow label="Issues" wide>{lines(c.issues)}</DetailRow>
-                <DetailRow label="Actions" wide>{lines(c.actions)}</DetailRow>
-                <DetailRow label="Outcome">{c.outcome || NONE}</DetailRow>
-                <DetailRow label="Last Updated" wide>{c.updatedAt}</DetailRow>
-              </DetailSection>
-            </CardContent>
-          </Card>
+        {/* Below the large width the side column dissolves into the page's one column, so its Details can lead it: the case's
+            facts first on a phone, then its Comments, then its Activity Log. */}
+        <div className="contents @min-page-lg:col-span-3 @min-page-lg:grid @min-page-lg:grid-cols-[minmax(0,1fr)] @min-page-lg:gap-4">
+          <CaseDetailsCard c={c} className="order-first @min-page-lg:order-none" />
           <CaseActivityLogCard mid={mid} c={c} />
         </div>
       </div>
     </>
+  )
+}
+
+/**
+ * The case's details, the same card in the pane and in the sheet (Card: a group keeps its card wherever it shows). In the
+ * pane, the case's facts (Case ID, Status, who has it) are its page header's properties; the sheet's header holds only
+ * the title, so there they lead the card (withFacts).
+ */
+export function CaseDetailsCard({ c, withFacts = false, className }: { c: RiskCase; withFacts?: boolean; className?: string }) {
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle>Details</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {/* The same rows as Merchant Information: side by side with room, the label over its value without. */}
+        <DetailSection>
+          {withFacts && (
+            <>
+              <DetailRow label="Case ID">
+                <span className="tabular-nums">{c.id}</span>
+              </DetailRow>
+              <DetailRow label="Status">
+                <CaseStatusBadge status={c.status} />
+              </DetailRow>
+              <DetailRow label="Priority">{c.priority}</DetailRow>
+            </>
+          )}
+          <DetailRow label="Ownership Group" wide>{c.ownershipGroup}</DetailRow>
+          {withFacts && (
+            <>
+              <DetailRow label="Assigned To">
+                <PersonName name={c.assignee || undefined} />
+              </DetailRow>
+              <DetailRow label="Follow-up">
+                <span className="tabular-nums">{c.followUp ? formatDate(c.followUp) : NONE}</span>
+              </DetailRow>
+            </>
+          )}
+          <DetailRow label="Issues" wide>{lines(c.issues)}</DetailRow>
+          <DetailRow label="Actions" wide>{lines(c.actions)}</DetailRow>
+          <DetailRow label="Outcome">{c.outcome || NONE}</DetailRow>
+          {withFacts && (
+            <>
+              <DetailRow label="Opened By">
+                <PersonName name={c.createdBy} />
+              </DetailRow>
+              <DetailRow label="Opened On">
+                <span className="tabular-nums">{c.createdAt}</span>
+              </DetailRow>
+            </>
+          )}
+          <DetailRow label="Last Updated" wide>{c.updatedAt}</DetailRow>
+        </DetailSection>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -196,7 +240,7 @@ export const emptyState = (title: string) => (
  * first. Comments never change once added, as in VisionWeb. Only the case's opener adds to it in Titan, as only they
  * edit it.
  */
-function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; canComment: boolean }) {
+export function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; canComment: boolean }) {
   const comments = c.comments
   return (
     <Card>
@@ -270,7 +314,7 @@ export function CaseCommentForm({ mid, c }: { mid: string; c: RiskCase }) {
 }
 
 /** The case's Activity Log, newest first, as the merchant's: who opened it, each comment, and each edit in Titan. */
-function CaseActivityLogCard({ mid, c }: { mid: string; c: RiskCase }) {
+export function CaseActivityLogCard({ mid, c }: { mid: string; c: RiskCase }) {
   const { activity } = useTitan()
   const log = React.useMemo(() => caseLog(c, activity[mid] ?? []), [c, activity, mid])
   return (
