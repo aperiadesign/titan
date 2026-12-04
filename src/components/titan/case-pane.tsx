@@ -100,12 +100,10 @@ function CaseBody({ mid, id, onClose }: { mid: string; id: string; onClose?: () 
 
 function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdit: () => void; onClose?: () => void }) {
   const editable = canEditCase(c, CURRENT_USER.name)
-  const merchant = getMerchant(mid)
-  // Back to the merchant at the address the case sits under: under its queue when opened from one.
-  const queueId = queueOfPath(usePathname())
+  const properties = useCaseProperties(mid, c)
   return (
     <>
-      {/* The case's facts, its ID and who opened it when included, as properties: label over value, one row of them. */}
+      {/* The case's facts, as properties: label over value, one row of them. */}
       <PageHeader
         title={c.title}
         actions={
@@ -128,26 +126,7 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
         // In the pane beside the merchant: the pane's own Close, in the menu slot, which stays at the end of the title's
         // line on a phone too.
         menu={onClose && <PaneClose label="Close Case" onClick={onClose} />}
-        properties={[
-          // The merchant the case is about, first, so a case read on its own page or shared still says whose it is.
-          [
-            "Merchant",
-            merchant ? (
-              <RecordLink key="merchant" asChild>
-                <Link href={merchantHref(merchant.mid, queueId)}>{merchant.name}</Link>
-              </RecordLink>
-            ) : (
-              <span key="merchant" className="tabular-nums">{mid}</span>
-            ),
-          ],
-          ["Case ID", <span key="id" className="tabular-nums">{c.id}</span>],
-          ["Status", <CaseStatusBadge key="status" status={c.status} />],
-          ["Priority", c.priority],
-          ["Assigned To", <PersonName key="assignee" name={c.assignee || undefined} />],
-          ["Follow-up", c.followUp ? formatDate(c.followUp) : NONE],
-          ["Opened By", <PersonName key="opener" name={c.createdBy} />],
-          ["Opened On", <span key="opened" className="tabular-nums">{c.createdAt}</span>],
-        ]}
+        properties={properties}
       />
       {/* The merchant page's split: a main column and a side column (9/3) from the page container's large width (60rem),
           each card at its own height; one column, main first, below it. Comments are the case's main action, so they take
@@ -168,11 +147,38 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
 }
 
 /**
- * The case's details, the same card in the pane and in the sheet (Card: a group keeps its card wherever it shows). In the
- * pane, the case's facts (Case ID, Status, who has it) are its page header's properties; the sheet's header holds only
- * the title, so there they lead the card (withFacts).
+ * A case's facts, label over value, in one list for its page header and its sheet, so both show the same ones in the same
+ * order (the sheet mirrors the page).
  */
-export function CaseDetailsCard({ c, withFacts = false, className }: { c: RiskCase; withFacts?: boolean; className?: string }) {
+export function useCaseProperties(mid: string, c: RiskCase): [string, React.ReactNode][] {
+  const merchant = getMerchant(mid)
+  // Back to the merchant at the address the case sits under: under its queue when opened from one.
+  const queueId = queueOfPath(usePathname())
+  return [
+    // The merchant the case is about, first, so a case read on its own page or shared still says whose it is.
+    [
+      "Merchant",
+      merchant ? (
+        <RecordLink key="merchant" asChild>
+          <Link href={merchantHref(merchant.mid, queueId)}>{merchant.name}</Link>
+        </RecordLink>
+      ) : (
+        <span key="merchant" className="tabular-nums">{mid}</span>
+      ),
+    ],
+    ["Case ID", <span key="id" className="tabular-nums">{c.id}</span>],
+    ["Status", <CaseStatusBadge key="status" status={c.status} />],
+    // What the case came to, beside its status, as VisionWeb sets both.
+    ["Outcome", c.outcome || NONE],
+    ["Priority", c.priority],
+    ["Assigned To", <PersonName key="assignee" name={c.assignee || undefined} />],
+    ["Follow-up", c.followUp ? formatDate(c.followUp) : NONE],
+  ]
+}
+
+/** The case's details beyond its facts, the same card in the pane and in the sheet (Card: a group keeps its card
+ *  wherever it shows). */
+export function CaseDetailsCard({ c, className }: { c: RiskCase; className?: string }) {
   return (
     <Card className={className}>
       <CardHeader>
@@ -181,42 +187,17 @@ export function CaseDetailsCard({ c, withFacts = false, className }: { c: RiskCa
       <CardContent>
         {/* The same rows as Merchant Information: side by side with room, the label over its value without. */}
         <DetailSection>
-          {withFacts && (
-            <>
-              <DetailRow label="Case ID">
-                <span className="tabular-nums">{c.id}</span>
-              </DetailRow>
-              <DetailRow label="Status">
-                <CaseStatusBadge status={c.status} />
-              </DetailRow>
-              <DetailRow label="Priority">{c.priority}</DetailRow>
-            </>
-          )}
-          <DetailRow label="Ownership Group" wide>{c.ownershipGroup}</DetailRow>
-          {withFacts && (
-            <>
-              <DetailRow label="Assigned To">
-                <PersonName name={c.assignee || undefined} />
-              </DetailRow>
-              <DetailRow label="Follow-up">
-                <span className="tabular-nums">{c.followUp ? formatDate(c.followUp) : NONE}</span>
-              </DetailRow>
-            </>
-          )}
-          <DetailRow label="Issues" wide>{lines(c.issues)}</DetailRow>
-          <DetailRow label="Actions" wide>{lines(c.actions)}</DetailRow>
-          <DetailRow label="Outcome">{c.outcome || NONE}</DetailRow>
-          {withFacts && (
-            <>
-              <DetailRow label="Opened By">
-                <PersonName name={c.createdBy} />
-              </DetailRow>
-              <DetailRow label="Opened On">
-                <span className="tabular-nums">{c.createdAt}</span>
-              </DetailRow>
-            </>
-          )}
-          <DetailRow label="Last Updated" wide>{c.updatedAt}</DetailRow>
+          <DetailRow label="Ownership Group">{c.ownershipGroup}</DetailRow>
+          <DetailRow label="Issues">{lines(c.issues)}</DetailRow>
+          <DetailRow label="Actions">{lines(c.actions)}</DetailRow>
+          {/* Who opened the case and when, then when it last changed: the record's history, last in its details. */}
+          <DetailRow label="Opened By">
+            <PersonName name={c.createdBy} />
+          </DetailRow>
+          <DetailRow label="Opened On">
+            <span className="tabular-nums">{c.createdAt}</span>
+          </DetailRow>
+          <DetailRow label="Last Updated">{c.updatedAt}</DetailRow>
         </DetailSection>
       </CardContent>
     </Card>

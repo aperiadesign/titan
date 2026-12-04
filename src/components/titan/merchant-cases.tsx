@@ -415,11 +415,11 @@ export function CaseCommentList({ comments }: { comments: RiskCase["comments"] }
           {i > 0 && <ItemSeparator />}
           <Item className="flex-wrap gap-y-2">
             <ItemMedia className="self-center">
-              <Avatar size="lg" colors={avatarColors(m.author)} label={m.author}>
+              <Avatar colors={avatarColors(m.author)} label={m.author}>
                 <AvatarFallback>{initials(m.author)}</AvatarFallback>
               </Avatar>
             </ItemMedia>
-            <ItemContent>
+            <ItemContent className="gap-0">
               <ItemTitle>{m.author}</ItemTitle>
               <ItemDescription>{m.dateTime}</ItemDescription>
             </ItemContent>

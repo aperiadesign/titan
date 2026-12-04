@@ -38,7 +38,7 @@ export function MerchantInfoCard({ merchant }: { merchant: Merchant }) {
           <TabsContent value="profile">
             <DetailSection>
               {/* VisionWeb's own score, with its mark, as the MC Score shows Mastercard's. */}
-              <DetailRow label="VW Risk Score" wide>
+              <DetailRow label="VW Risk Score">
                 <span className="inline-flex items-center gap-1.5 align-top">
                   <VwLogo />
                   <span className="tabular-nums">{r.riskScore}</span>
@@ -63,12 +63,12 @@ export function MerchantInfoCard({ merchant }: { merchant: Merchant }) {
             <DetailSection>
               {/* The MCC with its category, which the page header leaves out to stay short. "MCC", as the header and the
                   tables name it (VisionWeb's Risk Report says SIC/MCC). */}
-              <DetailRow label="MCC" wide>{`${a.sicMcc} ${merchant.mccDescription}`}</DetailRow>
+              <DetailRow label="MCC">{`${a.sicMcc} ${merchant.mccDescription}`}</DetailRow>
               <DetailRow label="Boarded">{merchant.boarded}</DetailRow>
-              <DetailRow label="Owner" wide>{show(a.owner)}</DetailRow>
+              <DetailRow label="Owner">{show(a.owner)}</DetailRow>
               <DetailRow label="Phone">{show(a.phone)}</DetailRow>
-              <DetailRow label="Address" wide>{show(a.address)}</DetailRow>
-              <DetailRow label="URL" wide>{show(a.url)}</DetailRow>
+              <DetailRow label="Address">{show(a.address)}</DetailRow>
+              <DetailRow label="URL">{show(a.url)}</DetailRow>
               <DetailRow label="First Batch Date">{show(a.firstBatchDate)}</DetailRow>
               <DetailRow label="First Batch Amount">
                 {a.firstBatchAmount === undefined ? <Empty /> : money(a.firstBatchAmount)}
