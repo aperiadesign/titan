@@ -25,3 +25,12 @@ test("the case's page header lists its Merchant first, linked to the merchant's 
   assert.match(props, /href=\{merchantHref\(merchant\.mid, queueId\)\}/,
     "Link the Merchant property to merchantHref(merchant.mid, queueId) in a RecordLink, so users go back to the merchant under the queue they came from")
 })
+
+test("a case shows the same cards in its sheet as in its pane", () => {
+  const sheet = fs.readFileSync(path.join(ROOT, "src/components/titan/case-sheet.tsx"), "utf8")
+  for (const card of ["CaseDetailsCard", "CaseCommentsCard", "CaseActivityLogCard"])
+    assert.match(sheet, new RegExp(`<${card}\\b`),
+      `Show the case's ${card} in its sheet, the card its pane shows (Card: a group keeps its card wherever it shows), not a layout of the sheet's own`)
+  assert.doesNotMatch(sheet, /<(DetailSection|TabsList|FieldSet)\b/,
+    "Build no section of the case in case-sheet.tsx: use the cards from case-pane.tsx, so the sheet and the pane cannot drift apart")
+})
