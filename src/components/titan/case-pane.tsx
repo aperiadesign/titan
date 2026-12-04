@@ -22,7 +22,7 @@ import { CURRENT_USER } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 
 /** A list of VisionWeb values, such as a case's issues, one to a line, or the em dash when it has none. */
-const lines = (values: string[]) =>
+export const lines = (values: string[]) =>
   values.length ? <div className="flex flex-col">{values.map((v) => <span key={v}>{v}</span>)}</div> : NONE
 
 /**
@@ -162,7 +162,7 @@ function CaseView({ mid, c, onEdit }: { mid: string; c: RiskCase; onEdit: () => 
 }
 
 /** A card's empty state, as the merchant's Notes card has. */
-const emptyState = (title: string) => (
+export const emptyState = (title: string) => (
   <Empty>
     <EmptyHeader>
       <EmptyMedia variant="icon">
@@ -179,13 +179,7 @@ const emptyState = (title: string) => (
  * edit it.
  */
 function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; canComment: boolean }) {
-  const { addCaseComment } = useTitan()
-  const [draft, setDraft] = React.useState("")
-  const [length, setLength] = React.useState(0)
-  // The editor keeps its own text: a new key empties it after a comment is added.
-  const [editorKey, setEditorKey] = React.useState(0)
   const comments = c.comments
-
   return (
     <Card>
       <CardHeader>
@@ -193,48 +187,58 @@ function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; ca
       </CardHeader>
       {(canComment || comments.length === 0) && (
         <CardContent className="flex flex-col gap-4">
-          {canComment && (
-            <form
-              className="flex flex-col items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (isBlank(draft)) return
-                recordRichTextUsage(draft)
-                addCaseComment(mid, c.id, draft)
-                toast.success("Comment added.")
-                setDraft("")
-                setLength(0)
-                setEditorKey((k) => k + 1)
-              }}
-            >
-              <div className="flex w-full flex-col gap-2">
-                <span id="case-new-comment-label" className="sr-only">
-                  Add a comment
-                </span>
-                <RichTextEditor
-                  key={editorKey}
-                  id="case-new-comment"
-                  labelId="case-new-comment-label"
-                  placeholder="e.g. Asked the merchant why keyed sales rose."
-                  maxLength={COMMENT_MAX}
-                  value={draft}
-                  onChange={(html, n) => {
-                    setDraft(html)
-                    setLength(n)
-                  }}
-                />
-                <CommentCount length={length} />
-              </div>
-              <Button type="submit" disabled={isBlank(draft)}>
-                Add Comment
-              </Button>
-            </form>
-          )}
+          {canComment && <CaseCommentForm mid={mid} c={c} />}
           {comments.length === 0 && emptyState("No Comments")}
         </CardContent>
       )}
       {comments.length > 0 && <CaseCommentList comments={comments} />}
     </Card>
+  )
+}
+
+/** A new comment, written and added at once, for the case's opener: in the case's Comments card, or its sheet. */
+export function CaseCommentForm({ mid, c }: { mid: string; c: RiskCase }) {
+  const { addCaseComment } = useTitan()
+  const [draft, setDraft] = React.useState("")
+  const [length, setLength] = React.useState(0)
+  // The editor keeps its own text: a new key empties it after a comment is added.
+  const [editorKey, setEditorKey] = React.useState(0)
+  return (
+    <form
+      className="flex flex-col items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (isBlank(draft)) return
+        recordRichTextUsage(draft)
+        addCaseComment(mid, c.id, draft)
+        toast.success("Comment added.")
+        setDraft("")
+        setLength(0)
+        setEditorKey((k) => k + 1)
+      }}
+    >
+      <div className="flex w-full flex-col gap-2">
+        <span id={`case-new-comment-label-${c.id}`} className="sr-only">
+          Add a comment
+        </span>
+        <RichTextEditor
+          key={editorKey}
+          id={`case-new-comment-${c.id}`}
+          labelId={`case-new-comment-label-${c.id}`}
+          placeholder="e.g. Asked the merchant why keyed sales rose."
+          maxLength={COMMENT_MAX}
+          value={draft}
+          onChange={(html, n) => {
+            setDraft(html)
+            setLength(n)
+          }}
+        />
+        <CommentCount length={length} />
+      </div>
+      <Button type="submit" disabled={isBlank(draft)}>
+        Add Comment
+      </Button>
+    </form>
   )
 }
 

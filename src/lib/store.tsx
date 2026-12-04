@@ -17,7 +17,7 @@ import {
   type WorkStatus,
 } from "./data"
 import { defaultColumnSettings, type SavedView, type ViewScope } from "./columns"
-import { INITIAL_CASES, type CaseDraft, type RiskCase } from "./cases"
+import { INITIAL_CASES, caseChanges, type CaseDraft, type RiskCase } from "./cases"
 import { isBlank } from "./rich-text"
 
 type AlertStatus = WorkState
@@ -258,13 +258,19 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
           updatedAt: now,
           comments: isBlank(comment) ? [] : [{ id: "c1", author: CURRENT_USER.name, dateTime: now, body: comment }],
         }
-        log(mid, { action: `opened case ${id}.`, detail: fields.title, caseId: id })
+        log(mid, { action: `opened case ${id}.`, caseAction: "opened case.", detail: fields.title, caseId: id })
+        // A comment written with it is its own entry, after the opening.
+        if (!isBlank(comment)) log(mid, { action: `added comment to case ${id}.`, caseAction: "added comment.", caseId: id })
         setCases((p) => ({ ...p, [mid]: [opened, ...(p[mid] ?? [])] }))
         return id
       },
       updateCase: (mid, id, { comment, ...fields }) => {
+        const before = (cases[mid] ?? []).find((c) => c.id === id)
+        if (!before) return
         const now = formatDateTime(new Date())
-        log(mid, { action: isBlank(comment) ? `edited case ${id}.` : `edited case ${id} and added a comment.`, caseId: id })
+        for (const entry of caseChanges(before, fields)) log(mid, entry)
+        // A comment written with the edit is its own entry, after it.
+        if (!isBlank(comment)) log(mid, { action: `added comment to case ${id}.`, caseAction: "added comment.", caseId: id })
         setCases((p) => ({
           ...p,
           [mid]: (p[mid] ?? []).map((c) =>
@@ -273,6 +279,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
               : {
                   ...c,
                   ...fields,
+                  status: fields.status ?? c.status,
                   updatedAt: now,
                   comments: isBlank(comment)
                     ? c.comments
@@ -283,7 +290,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
       },
       addCaseComment: (mid, id, body) => {
         const now = formatDateTime(new Date())
-        log(mid, { action: `commented on case ${id}.`, caseId: id })
+        log(mid, { action: `added comment to case ${id}.`, caseAction: "added comment.", caseId: id })
         setCases((p) => ({
           ...p,
           [mid]: (p[mid] ?? []).map((c) =>

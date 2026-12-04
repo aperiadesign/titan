@@ -43,6 +43,7 @@ import { CASE_BADGE } from "./badges"
 import { OpenInVisionWeb, actionsColumn } from "./links"
 import { RichTextEditor, RichTextView, recordRichTextUsage } from "./rich-text"
 import { PaneSheet, useReportDirty } from "./pane-window"
+import { CaseRecordSheet } from "./case-sheet"
 import { avatarColors } from "@/lib/avatar-colors"
 import { CURRENT_USER } from "@/lib/data"
 import { useTitan } from "@/lib/store"
@@ -54,12 +55,14 @@ import {
   CASE_OWNERSHIP_GROUPS,
   CASE_PEOPLE,
   CASE_PRIORITIES,
+  CASE_STATUSES,
   COMMENT_MAX,
   canEditCase,
   caseIssues,
   draftOf,
   isRequired,
   newCaseDraft,
+  statusLabel,
   type CaseDraft,
   type CaseStatus,
   type RiskCase,
@@ -102,7 +105,7 @@ const dayDate = (day: string) => {
   return new Date(y, m - 1, d)
 }
 
-/** The case list's columns. The title opens the case in the pane beside the page, as a record's name opens the record. */
+/** The case list's columns. The title opens the case in its sheet, as a record's name opens the record. */
 function caseColumns(open: (c: RiskCase) => void): ColumnDef<DataTableFeatures, RiskCase>[] {
   return [
     { id: "id", accessorFn: (c) => c.id, header: "Case ID", cell: ({ row }) => <span className="tabular-nums">{row.original.id}</span> },
@@ -110,7 +113,7 @@ function caseColumns(open: (c: RiskCase) => void): ColumnDef<DataTableFeatures, 
       id: "title",
       accessorFn: (c) => c.title,
       header: "Title",
-      // Up to 320px, so most titles show whole; a longer one ends in "…" and shows in full in the case's pane. The table
+      // Up to 320px, so most titles show whole; a longer one ends in "…" and shows in full in the case's sheet. The table
       // scrolls sideways under its pinned action when the columns run past the card.
       cell: ({ row }) => (
         <RecordLink className="max-w-80" title={row.original.title} onClick={() => open(row.original)}>
@@ -159,12 +162,12 @@ function caseColumns(open: (c: RiskCase) => void): ColumnDef<DataTableFeatures, 
  * of its own.
  */
 export function MerchantCases({ mid }: { mid: string }) {
-  const { cases, viewCase } = useTitan()
+  const { cases } = useTitan()
   const list = React.useMemo(() => cases[mid] ?? [], [cases, mid])
   const sheet = useSheet<RiskCase | null>(null)
   const { show } = sheet
-  // A case's title opens it in the pane beside the page; Add Case opens the sheet.
-  const columns = React.useMemo(() => caseColumns((c) => viewCase(mid, c.id)), [viewCase, mid])
+  // A case's title opens it in the sheet Add Case opens in. (The case pane beside the page is off while this is tried.)
+  const columns = React.useMemo(() => caseColumns((c) => show(c)), [show])
   const table = useDataTable({ columns, data: list })
   const sortFields = dataTableSortFields(table)
   const fields = React.useMemo<FilterField<RiskCase>[]>(
@@ -198,7 +201,7 @@ export function MerchantCases({ mid }: { mid: string }) {
         empty={{ title: "No Cases", icon: <FolderOpen />, actions: add }}
         footer={<DataTablePagination table={table} />}
       />
-      <CaseSheet mid={mid} sheet={sheet} />
+      <CaseRecordSheet mid={mid} sheet={sheet} />
     </div>
   )
 }
@@ -230,7 +233,7 @@ const caseSchema: FormSchema<CaseDraft> = {
 /** A field's label, with "(Optional)" when VisionWeb does not require it. */
 const label = (text: string, field: keyof CaseDraft) => (isRequired(field) ? text : `${text} (Optional)`)
 
-function CaseForm({
+export function CaseForm({
   mid,
   record,
   readOnly,
@@ -273,7 +276,7 @@ function CaseForm({
     >
       {/* The case's details; for a new case, its first comment under them, each section under its title with a full-width
           line between (FormSection). Editing has the details alone, so they take no title. Only what Titan can change is
-          here: status is VisionWeb's, so it shows in the case's header, and the case opens in VisionWeb from there. */}
+          here; a new case starts Open, so Status shows only when editing. */}
       <FieldGroup>
         <FormSection title={record ? undefined : "Details"}>
             <Field data-invalid={Boolean(errors.title)}>
@@ -289,6 +292,15 @@ function CaseForm({
               />
               <FieldError>{errors.title}</FieldError>
             </Field>
+            {/* Editing a case changes its status too; a new case starts Open. */}
+            {record && draft.status && (
+              <div className="grid gap-6 sm:grid-cols-2">
+                <Field>
+                  <FieldLabel htmlFor="case-status">Status</FieldLabel>
+                  <CaseStatusSelect id="case-status" value={draft.status} onChange={(v) => set("status", v)} disabled={readOnly} />
+                </Field>
+              </div>
+            )}
             <div className="grid gap-6 sm:grid-cols-2">
               <PickField
                 id="case-priority"
@@ -427,6 +439,40 @@ export function CaseCommentList({ comments }: { comments: RiskCase["comments"] }
         </React.Fragment>
       ))}
     </ItemGroup>
+  )
+}
+
+/** A case's status, from VisionWeb's Statuses list: each group, then the statuses inside it, named as VisionWeb names them. */
+export function CaseStatusSelect({
+  id,
+  value,
+  onChange,
+  disabled,
+  className,
+}: {
+  id: string
+  value: CaseStatus
+  onChange: (value: CaseStatus) => void
+  disabled?: boolean
+  className?: string
+}) {
+  return (
+    <Select
+      value={statusLabel(value)}
+      onValueChange={(v) => onChange(CASE_STATUSES.find((s) => statusLabel(s) === v) ?? value)}
+      disabled={disabled}
+    >
+      <SelectTrigger id={id} className={cn("w-full", className)}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {CASE_STATUSES.map((s) => (
+          <SelectItem key={statusLabel(s)} value={statusLabel(s)}>
+            {statusLabel(s)}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 

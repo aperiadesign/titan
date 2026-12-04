@@ -63,14 +63,28 @@ export const CASE_PEOPLE = [
 ] as const
 
 /** A case's status: its group, and a status inside it when it has one, as VisionWeb's Statuses list sets them for Risk:
- * Open holds Assigned and Waiting on Merchant, On Hold holds Management Review. Only VisionWeb sets it; a case opened in
- * Titan starts at Risk's default, Open. */
+ * Open holds Assigned and Waiting on Merchant, On Hold holds Management Review. A case opened in Titan starts at Risk's
+ * default, Open; its opener changes it in Titan, anyone else in VisionWeb. */
 export const CASE_GROUPS = ["Open", "On Hold", "Reopened", "Closed"] as const
 export type CaseGroup = (typeof CASE_GROUPS)[number]
 export interface CaseStatus {
   group: CaseGroup
   status?: string
 }
+
+/** Every status a case can have, in VisionWeb's order: each group, then the statuses inside it. */
+export const CASE_STATUSES: CaseStatus[] = [
+  { group: "Open" },
+  { group: "Open", status: "Assigned" },
+  { group: "Open", status: "Waiting on Merchant" },
+  { group: "On Hold" },
+  { group: "On Hold", status: "Management Review" },
+  { group: "Reopened" },
+  { group: "Closed" },
+]
+
+/** A status as VisionWeb names it: its group, then the status inside it, "Open · Waiting on Merchant". */
+export const statusLabel = (s: CaseStatus) => (s.status ? `${s.group} · ${s.status}` : s.group)
 
 export interface CaseComment {
   id: string
@@ -93,9 +107,11 @@ export interface CaseDraft {
   outcome: string
   /** A new comment, as HTML, added to the case's comments when it saves. */
   comment: string
+  /** Its status, when editing a case; a new case starts Open. */
+  status?: CaseStatus
 }
 
-export interface RiskCase extends Omit<CaseDraft, "comment"> {
+export interface RiskCase extends Omit<CaseDraft, "comment" | "status"> {
   id: string
   mid: string
   status: CaseStatus
@@ -103,6 +119,21 @@ export interface RiskCase extends Omit<CaseDraft, "comment"> {
   createdAt: string
   updatedAt: string
   comments: CaseComment[]
+}
+
+/** What saving a case changes, as entries for its merchant's Activity Log: Status and Assigned To each by name, from
+ * the old value to the new, as Work Status is; any other field as one edit. Oldest first, the order they are logged in. */
+export function caseChanges(before: RiskCase, patch: Partial<Omit<CaseDraft, "comment">>): Omit<Activity, "id" | "dateTime">[] {
+  const id = before.id
+  const out: Omit<Activity, "id" | "dateTime">[] = []
+  const { status, assignee, ...rest } = patch
+  const edited = (Object.keys(rest) as (keyof typeof rest)[]).some((k) => JSON.stringify(rest[k]) !== JSON.stringify(before[k]))
+  if (edited) out.push({ action: `edited case ${id}.`, caseAction: "edited case.", caseId: id })
+  if (status && statusLabel(status) !== statusLabel(before.status))
+    out.push({ action: `changed Status of case ${id}`, caseAction: "changed Status", change: { from: statusLabel(before.status), to: statusLabel(status) }, caseId: id })
+  if (assignee !== undefined && assignee !== before.assignee)
+    out.push({ action: `changed Assigned To of case ${id}`, caseAction: "changed Assigned To", change: { from: before.assignee || "—", to: assignee || "—" }, caseId: id })
+  return out
 }
 
 /** A case still being worked: Open, On Hold or Reopened. A Closed case is history. */
@@ -152,6 +183,7 @@ export const draftOf = (c: RiskCase): CaseDraft => ({
   actions: [...c.actions],
   outcome: c.outcome,
   comment: "",
+  status: { ...c.status },
 })
 
 /** Merchants' cases, newest first: one Dana Ruiz opened in Titan (she edits it), one Marcus Lee opened (read only to her),
@@ -287,21 +319,39 @@ const timeOf = (dateTime: string) => {
 }
 
 /**
- * A case's own Activity Log, newest first: who opened it, each comment, and each edit made in Titan (from the merchant's
- * log, which lists them by case). VisionWeb's own changes, such as a status set there, are not known to Titan yet.
+ * A case's entries in its merchant's Activity Log, for a case Titan starts with: its opening and each comment, by case ID,
+ * as VisionWeb's (Titan's own are logged as they happen). Newest first; on the same minute, a comment above the opening
+ * it was written with.
  */
-export function caseLog(c: RiskCase, merchantLog: Activity[]): Activity[] {
+export function caseActivity(c: RiskCase): Activity[] {
   const entries: Activity[] = [
-    { id: `${c.id}-opened`, dateTime: c.createdAt, actor: c.createdBy, action: "opened the case." },
-    ...c.comments.map((m) => ({ id: `${c.id}-${m.id}`, dateTime: m.dateTime, actor: m.author, action: "added a comment." })),
-    ...merchantLog
-      .filter((a) => a.caseId === c.id && a.action.startsWith("edited"))
-      .map((a) => ({ id: a.id, dateTime: a.dateTime, actor: a.actor, action: "edited the case." })),
+    { id: `cs-${c.id}-opened`, dateTime: c.createdAt, actor: c.createdBy, source: "VisionWeb", caseId: c.id, action: `opened case ${c.id}.`, caseAction: "opened case.", detail: c.title },
+    ...c.comments.map((m): Activity => ({
+      id: `cs-${c.id}-${m.id}`, dateTime: m.dateTime, actor: m.author, source: "VisionWeb", caseId: c.id,
+      action: `added comment to case ${c.id}.`, caseAction: "added comment.",
+    })),
   ]
-  // Built oldest first (opened, then comments, then edits), so on the same minute the later-built entry is the newer:
-  // a case opened with a comment lists the comment above the opening.
-  return entries
+  return newestFirst(entries)
+}
+
+/** Newest first; on the same minute, the later in the list (built oldest first) above. */
+const newestFirst = (entries: Activity[]) =>
+  entries
     .map((entry, at) => ({ entry, at }))
     .sort((x, y) => timeOf(y.entry.dateTime) - timeOf(x.entry.dateTime) || y.at - x.at)
     .map(({ entry }) => entry)
+
+/**
+ * A case's own Activity Log, newest first: its entries in the merchant's log (opened, each comment, each edit in Titan),
+ * worded for the case, without its ID, and without the title the case already shows. VisionWeb's own changes, such as a
+ * status set there, are not known to Titan yet.
+ */
+export function caseLog(c: Pick<RiskCase, "id">, merchantLog: Activity[]): Activity[] {
+  // The merchant's log is newest first: reversed, it is built oldest first, so a tie keeps its order.
+  return newestFirst(
+    merchantLog
+      .filter((a) => a.caseId === c.id)
+      .reverse()
+      .map(({ caseAction, ...a }) => ({ ...a, action: caseAction ?? a.action, detail: undefined }))
+  )
 }
