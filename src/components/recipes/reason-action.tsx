@@ -8,7 +8,7 @@ import { ReasonTooltip } from "aperia-ds5"
  * start of the footer, away from the others. Here it keeps its button's width beside the others, and on a phone, where
  * the footer stacks its buttons, it fills the row as they do.
  */
-export function ReasonAction({ reason, children }: { reason?: React.ReactNode; children: React.ReactNode }) {
+export function ReasonAction({ reason, children }: { reason?: string; children: React.ReactNode }) {
   return (
     <div className="flex flex-col *:*:grow sm:flex-row">
       <ReasonTooltip reason={reason}>{children}</ReasonTooltip>
