@@ -32,7 +32,7 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
           <AvatarFallback>{initials(note.author)}</AvatarFallback>
         </Avatar>
       </ItemMedia>
-      <ItemContent>
+      <ItemContent className="gap-0">
         <ItemTitle>{note.author}</ItemTitle>
         <ItemDescription>{note.dateTime}</ItemDescription>
       </ItemContent>
@@ -142,22 +142,26 @@ export function ActivityItem({ entry, last }: { entry: Activity; last: boolean }
         {!last && <Separator orientation="vertical" className="-mb-[20px] min-h-0 flex-1 data-vertical:self-center" />}
       </ItemMedia>
       <ItemContent>
-        {/* A sentence that wraps, not a one-line title: all of it in one span, as ItemTitle keeps loose text to one line
-            that ends in "…" (endWithEllipsis), which broke the line inside the actor's name. Raised with aperia-ds5. */}
-        <ItemTitle className="block font-normal">
-          <span>
-            <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
-            {/* A status change's "from" and "to" step back, so the two statuses read first. */}
-            {entry.change ? (
-              <>
-                {" "}
-                <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
-                <span className="text-muted-foreground">to</span> {entry.change.to}.
-              </>
-            ) : null}
-          </span>
-        </ItemTitle>
-        <ItemDescription>{entry.dateTime}</ItemDescription>
+        {/* The sentence and its time sit close, as a note's name and time do; what follows keeps ItemContent's gap. */}
+        <div className="flex flex-col">
+          {/* A sentence that wraps, not a one-line title: all of it in one span, as ItemTitle keeps loose text to one
+              line that ends in "…" (endWithEllipsis), which broke the line inside the actor's name. Raised with
+              aperia-ds5. */}
+          <ItemTitle className="block font-normal">
+            <span>
+              <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
+              {/* A status change's "from" and "to" step back, so the two statuses read first. */}
+              {entry.change ? (
+                <>
+                  {" "}
+                  <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
+                  <span className="text-muted-foreground">to</span> {entry.change.to}.
+                </>
+              ) : null}
+            </span>
+          </ItemTitle>
+          <ItemDescription>{entry.dateTime}</ItemDescription>
+        </div>
         {queue && (
           <span className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs">
             <QueueSourceLogo queue={queue} size="small" />

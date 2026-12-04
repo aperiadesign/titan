@@ -419,7 +419,7 @@ export function CaseCommentList({ comments }: { comments: RiskCase["comments"] }
                 <AvatarFallback>{initials(m.author)}</AvatarFallback>
               </Avatar>
             </ItemMedia>
-            <ItemContent>
+            <ItemContent className="gap-0">
               <ItemTitle>{m.author}</ItemTitle>
               <ItemDescription>{m.dateTime}</ItemDescription>
             </ItemContent>
