@@ -3,9 +3,9 @@
 import * as React from "react"
 import { Columns2, ExternalLink } from "lucide-react"
 
-import { Button, SheetFooter, type useSheet } from "aperia-ds5"
+import { Button, PageProperty, SheetFooter, type useSheet } from "aperia-ds5"
 import { ReasonAction } from "@/components/recipes/reason-action"
-import { CaseActivityLogCard, CaseCommentsCard, CaseDetailsCard } from "./case-pane"
+import { CaseActivityLogCard, CaseCommentsCard, CaseDetailsCard, useCaseProperties } from "./case-pane"
 import { CaseForm } from "./merchant-cases"
 import { PaneSheet } from "./pane-window"
 import { canEditCase, type RiskCase } from "@/lib/cases"
@@ -72,14 +72,24 @@ export function CaseRecordSheet({ mid, sheet }: { mid: string; sheet: ReturnType
 }
 
 /**
- * The case to read: the same cards as its pane (Card: a group keeps its card wherever it shows), one column: its
- * Details, its Comments, then its Activity Log. Edit Case and Open in VisionWeb in the footer.
+ * The case to read, mirroring its page: the page header's facts, label over value, then the same cards (Card: a group
+ * keeps its card wherever it shows) in the page's one column: its Details, its Comments, then its Activity Log. Edit
+ * Case and Open in VisionWeb in the footer.
  */
 function CaseRead({ mid, c, editable, onEdit }: { mid: string; c: RiskCase; editable: boolean; onEdit: () => void }) {
+  const properties = useCaseProperties(mid, c)
   return (
     <>
       <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        <CaseDetailsCard c={c} withFacts />
+        {/* The sheet's header holds only the title, so the facts lead its body, laid out as PageHeader lays them out. */}
+        <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm sm:flex sm:flex-wrap sm:gap-x-9">
+          {properties.map(([label, value]) => (
+            <PageProperty key={label} label={label}>
+              {value}
+            </PageProperty>
+          ))}
+        </dl>
+        <CaseDetailsCard c={c} />
         <CaseCommentsCard mid={mid} c={c} canComment={editable} />
         <CaseActivityLogCard mid={mid} c={c} />
       </div>

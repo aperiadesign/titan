@@ -10,20 +10,34 @@ import { fileURLToPath } from "node:url"
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const src = fs.readFileSync(path.join(ROOT, "src/components/titan/case-pane.tsx"), "utf8")
 
-/** The text of CaseView's PageHeader `properties` array. */
+/** The text of useCaseProperties' list, the facts a case's page header and its sheet both show. */
 function properties(code) {
-  const start = code.indexOf("properties={[")
-  return start < 0 ? "" : code.slice(start, code.indexOf("]}", start))
+  const start = code.indexOf("export function useCaseProperties(")
+  return start < 0 ? "" : code.slice(start, code.indexOf("\n}\n", start))
 }
 
 test("the case's page header lists its Merchant first, linked to the merchant's page", () => {
   const props = properties(src)
-  assert.ok(props, "CaseView's PageHeader should list the case's properties")
+  assert.ok(props, "List the case's facts in useCaseProperties (src/components/titan/case-pane.tsx)")
   const first = props.match(/\[\s*"([^"]+)"/)?.[1]
   assert.equal(first, "Merchant",
-    'List "Merchant" as the case\'s first property in CaseView (src/components/titan/case-pane.tsx), so users see whose case it is')
+    'List "Merchant" as the case\'s first property in useCaseProperties (src/components/titan/case-pane.tsx), so users see whose case it is')
   assert.match(props, /href=\{merchantHref\(merchant\.mid, queueId\)\}/,
     "Link the Merchant property to merchantHref(merchant.mid, queueId) in a RecordLink, so users go back to the merchant under the queue they came from")
+})
+
+// The sheet mirrors the page: the page header's facts lead it, then the same cards (owner, 2026-12-04). The facts had
+// been folded into the sheet's Details card, so the two showed them in different places.
+test("a case's sheet shows its page header's facts, from the one list, and Details holds no fact twice", () => {
+  const sheet = fs.readFileSync(path.join(ROOT, "src/components/titan/case-sheet.tsx"), "utf8")
+  assert.match(src, /<PageHeader[\s\S]*?properties=\{properties\}/,
+    "Give CaseView's PageHeader properties={properties}, from useCaseProperties, so the sheet shows the same facts")
+  assert.match(sheet, /useCaseProperties\(mid, c\)[\s\S]*?<PageProperty\b/,
+    "Show the case's facts at the top of its sheet as PageProperty items from useCaseProperties(mid, c), as its page header shows them")
+  const details = src.slice(src.indexOf("export function CaseDetailsCard("), src.indexOf("\n}\n", src.indexOf("export function CaseDetailsCard(")))
+  for (const label of ["Case ID", "Status", "Priority", "Assigned To", "Follow-up", "Opened By", "Opened On"])
+    assert.doesNotMatch(details, new RegExp(`label="${label}"`),
+      `Leave "${label}" out of CaseDetailsCard: it is one of the case's facts, shown above the cards on its page and in its sheet`)
 })
 
 test("a case shows the same cards in its sheet as in its pane", () => {
