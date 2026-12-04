@@ -133,7 +133,7 @@ const TXN_COLUMNS: ColumnDef<DataTableFeatures, Txn>[] = [
 /**
  * The merchant's transactions, a long list analysts search and narrow: the list toolbar (search, Filter and Sort), the
  * table with sorting headings, and its pager (Data Table: DataTableToolbar, then DataTableContent with card={false} and
- * DataTablePagination as its footer). A tab's body in Cases and Transactions: no card of its own.
+ * DataTablePagination as its footer). A tab's body in Transactions and Cases: no card of its own.
  */
 function TransactionHistory({ merchant }: { merchant: Merchant }) {
   const all = React.useMemo(() => transactionsFor(merchant), [merchant])
@@ -183,13 +183,13 @@ type RecordTab = "cases" | "transactions"
  * The merchant's cases and its transactions in one card, as Alerts holds its three lists: the tabs under the title
  * (Card: tabs go inside the card), the chosen tab's list straight in the card to its edges. Transaction History opens first.
  */
-function CasesAndTransactionsCard({ merchant }: { merchant: Merchant }) {
+function TransactionsAndCasesCard({ merchant }: { merchant: Merchant }) {
   const [tab, setTab] = React.useState<RecordTab>("transactions")
   return (
     // No gap of the card's own between its parts, as Alerts: each list's toolbar holds its own space.
     <Card className="gap-0">
       <CardHeader>
-        <CardTitle>Cases and Transactions</CardTitle>
+        <CardTitle>Transactions and Cases</CardTitle>
       </CardHeader>
       <CardContent className="pt-4">
         <Tabs value={tab} onValueChange={(v) => setTab(v as RecordTab)}>
@@ -287,7 +287,7 @@ export function MerchantDetail({ mid }: { mid: string }) {
           <McScoreCard merchant={merchant} />
           <AlertStatusCard merchant={merchant} />
           {/* The merchant's cases and its transactions, a tab each, under its alerts. */}
-          <CasesAndTransactionsCard merchant={merchant} />
+          <TransactionsAndCasesCard merchant={merchant} />
         </div>
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-3">
           <MerchantInfoCard merchant={merchant} />

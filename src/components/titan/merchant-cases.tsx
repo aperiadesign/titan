@@ -43,6 +43,7 @@ import { CASE_BADGE } from "./badges"
 import { OpenInVisionWeb, actionsColumn } from "./links"
 import { RichTextEditor, RichTextView, recordRichTextUsage } from "./rich-text"
 import { PaneSheet, useReportDirty } from "./pane-window"
+import { CaseRecordSheet } from "./case-sheet"
 import { avatarColors } from "@/lib/avatar-colors"
 import { CURRENT_USER } from "@/lib/data"
 import { useTitan } from "@/lib/store"
@@ -65,7 +66,6 @@ import {
   type RiskCase,
 } from "@/lib/cases"
 import { isBlank } from "@/lib/rich-text"
-import { useCasePane } from "./case-pane-address"
 
 /**
  * A case's status: its group as a badge, the same everywhere. A status inside the group, such as "Waiting on Merchant",
@@ -103,7 +103,7 @@ const dayDate = (day: string) => {
   return new Date(y, m - 1, d)
 }
 
-/** The case list's columns. The title opens the case in the pane beside the page, as a record's name opens the record. */
+/** The case list's columns. The title opens the case in its sheet, as a record's name opens the record. */
 function caseColumns(open: (c: RiskCase) => void): ColumnDef<DataTableFeatures, RiskCase>[] {
   return [
     { id: "id", accessorFn: (c) => c.id, header: "Case ID", cell: ({ row }) => <span className="tabular-nums">{row.original.id}</span> },
@@ -111,7 +111,7 @@ function caseColumns(open: (c: RiskCase) => void): ColumnDef<DataTableFeatures, 
       id: "title",
       accessorFn: (c) => c.title,
       header: "Title",
-      // Up to 320px, so most titles show whole; a longer one ends in "…" and shows in full in the case's pane. The table
+      // Up to 320px, so most titles show whole; a longer one ends in "…" and shows in full in the case's sheet. The table
       // scrolls sideways under its pinned action when the columns run past the card.
       cell: ({ row }) => (
         <RecordLink className="max-w-80" title={row.original.title} onClick={() => open(row.original)}>
@@ -161,12 +161,11 @@ function caseColumns(open: (c: RiskCase) => void): ColumnDef<DataTableFeatures, 
  */
 export function MerchantCases({ mid }: { mid: string }) {
   const { cases } = useTitan()
-  const casePane = useCasePane(mid)
   const list = React.useMemo(() => cases[mid] ?? [], [cases, mid])
   const sheet = useSheet<RiskCase | null>(null)
   const { show } = sheet
-  // A case's title opens it in the pane beside the page; Add Case opens the sheet.
-  const columns = React.useMemo(() => caseColumns((c) => casePane.open(c.id)), [casePane])
+  // A case's title opens it in the sheet Add Case opens in. (The case pane beside the page is off while this is tried.)
+  const columns = React.useMemo(() => caseColumns((c) => show(c)), [show])
   const table = useDataTable({ columns, data: list })
   const sortFields = dataTableSortFields(table)
   const fields = React.useMemo<FilterField<RiskCase>[]>(
@@ -200,7 +199,7 @@ export function MerchantCases({ mid }: { mid: string }) {
         empty={{ title: "No Cases", icon: <FolderOpen />, actions: add }}
         footer={<DataTablePagination table={table} />}
       />
-      <CaseSheet mid={mid} sheet={sheet} />
+      <CaseRecordSheet mid={mid} sheet={sheet} />
     </div>
   )
 }
@@ -232,7 +231,7 @@ const caseSchema: FormSchema<CaseDraft> = {
 /** A field's label, with "(Optional)" when VisionWeb does not require it. */
 const label = (text: string, field: keyof CaseDraft) => (isRequired(field) ? text : `${text} (Optional)`)
 
-function CaseForm({
+export function CaseForm({
   mid,
   record,
   readOnly,
@@ -275,7 +274,7 @@ function CaseForm({
     >
       {/* The case's details; for a new case, its first comment under them, each section under its title with a full-width
           line between (FormSection). Editing has the details alone, so they take no title. Only what Titan can change is
-          here: status is VisionWeb's, so it shows in the case's header, and the case opens in VisionWeb from there. */}
+          here: Status is VisionWeb's, set only there, so it shows on the case and never in this form. */}
       <FieldGroup>
         <FormSection title={record ? undefined : "Details"}>
             <Field data-invalid={Boolean(errors.title)}>

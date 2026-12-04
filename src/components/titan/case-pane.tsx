@@ -4,13 +4,14 @@ import * as React from "react"
 import Link from "next/link"
 import { ExternalLink, Inbox, X } from "lucide-react"
 
-import { AppContent, Button, PageHeader, ReasonTooltip, RecordLink, toast, useSheet } from "aperia-ds5"
+import { AppContent, Button, PageHeader, RecordLink, toast, useSheet } from "aperia-ds5"
 import { Field, FieldError } from "aperia-ds5"
 import { Card, CardContent, CardHeader, CardTitle, ItemGroup } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { formatDate } from "aperia-ds5/format"
 import { DetailRow, DetailSection } from "@/components/recipes/detail-section"
+import { ReasonAction } from "@/components/recipes/reason-action"
 import { CaseCommentList, CaseSheet, CaseStatusBadge, CommentCount, NONE } from "./merchant-cases"
 import { ActivityItem } from "./merchant-notes"
 import { PaneWindow } from "./pane-window"
@@ -25,7 +26,7 @@ import { CURRENT_USER, getMerchant } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 
 /** A list of VisionWeb values, such as a case's issues, one to a line, or the em dash when it has none. */
-const lines = (values: string[]) =>
+export const lines = (values: string[]) =>
   values.length ? <div className="flex flex-col">{values.map((v) => <span key={v}>{v}</span>)}</div> : NONE
 
 /**
@@ -111,11 +112,11 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
           <>
             {/* Shown to everyone, so the case's actions stay in one place; only its opener can use it, and the tooltip
                 says why for everyone else. */}
-            <ReasonTooltip reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
+            <ReasonAction reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
               <Button variant="outline" onClick={onEdit} disabled={!editable}>
                 Edit Case
               </Button>
-            </ReasonTooltip>
+            </ReasonAction>
             {/* The case is worked in VisionWeb (a demo link, as elsewhere). */}
             <Button asChild>
               <a href="#" onClick={(e) => e.preventDefault()}>
@@ -179,7 +180,7 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
 }
 
 /** A card's empty state, as the merchant's Notes card has. */
-const emptyState = (title: string) => (
+export const emptyState = (title: string) => (
   <Empty>
     <EmptyHeader>
       <EmptyMedia variant="icon">
@@ -196,15 +197,7 @@ const emptyState = (title: string) => (
  * edit it.
  */
 function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; canComment: boolean }) {
-  const { addCaseComment } = useTitan()
-  const [draft, setDraft] = React.useState("")
-  const [length, setLength] = React.useState(0)
-  // Shown when Add Comment is pressed with no comment, and gone as soon as it changes (ds5 Errors and Validation).
-  const [error, setError] = React.useState("")
-  // The editor keeps its own text: a new key empties it after a comment is added.
-  const [editorKey, setEditorKey] = React.useState(0)
   const comments = c.comments
-
   return (
     <Card>
       <CardHeader>
@@ -212,56 +205,67 @@ function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; ca
       </CardHeader>
       {(canComment || comments.length === 0) && (
         <CardContent className="flex flex-col gap-4">
-          {canComment && (
-            <form
-              className="flex flex-col items-end gap-2"
-              onSubmit={(e) => {
-                e.preventDefault()
-                if (isBlank(draft)) {
-                  setError("Enter a comment.")
-                  document.getElementById("case-new-comment")?.focus()
-                  return
-                }
-                recordRichTextUsage(draft)
-                addCaseComment(mid, c.id, draft)
-                toast.success("Comment added.")
-                setDraft("")
-                setLength(0)
-                setEditorKey((k) => k + 1)
-              }}
-            >
-              <Field data-invalid={Boolean(error)} className="gap-2">
-                <span id="case-new-comment-label" className="sr-only">
-                  Add a comment
-                </span>
-                <RichTextEditor
-                  key={editorKey}
-                  id="case-new-comment"
-                  labelId="case-new-comment-label"
-                  placeholder="e.g. Asked the merchant why keyed sales rose."
-                  maxLength={COMMENT_MAX}
-                  value={draft}
-                  invalid={Boolean(error)}
-                  onChange={(html, n) => {
-                    setDraft(html)
-                    setLength(n)
-                    setError("")
-                  }}
-                />
-                <FieldError>{error}</FieldError>
-                <CommentCount length={length} />
-              </Field>
-              {/* Enabled while the comment is empty: pressing it says what is missing (ds5: keep the save button enabled). */}
-              <Button type="submit">
-                Add Comment
-              </Button>
-            </form>
-          )}
+          {canComment && <CaseCommentForm mid={mid} c={c} />}
           {comments.length === 0 && emptyState("No Comments")}
         </CardContent>
       )}
       {comments.length > 0 && <CaseCommentList comments={comments} />}
     </Card>
+  )
+}
+
+/** A new comment, written and added at once, for the case's opener: in the case's Comments card, or its sheet. */
+export function CaseCommentForm({ mid, c }: { mid: string; c: RiskCase }) {
+  const { addCaseComment } = useTitan()
+  const [draft, setDraft] = React.useState("")
+  const [length, setLength] = React.useState(0)
+  // Shown when Add Comment is pressed with no comment, and gone as soon as it changes (ds5 Errors and Validation).
+  const [error, setError] = React.useState("")
+  // The editor keeps its own text: a new key empties it after a comment is added.
+  const [editorKey, setEditorKey] = React.useState(0)
+  const id = `case-new-comment-${c.id}`
+  return (
+    <form
+      className="flex flex-col items-end gap-2"
+      onSubmit={(e) => {
+        e.preventDefault()
+        if (isBlank(draft)) {
+          setError("Enter a comment.")
+          document.getElementById(id)?.focus()
+          return
+        }
+        recordRichTextUsage(draft)
+        addCaseComment(mid, c.id, draft)
+        toast.success("Comment added.")
+        setDraft("")
+        setLength(0)
+        setEditorKey((k) => k + 1)
+      }}
+    >
+      <Field data-invalid={Boolean(error)} className="gap-2">
+        <span id={`${id}-label`} className="sr-only">
+          Add a comment
+        </span>
+        <RichTextEditor
+          key={editorKey}
+          id={id}
+          labelId={`${id}-label`}
+          placeholder="e.g. Asked the merchant why keyed sales rose."
+          maxLength={COMMENT_MAX}
+          value={draft}
+          invalid={Boolean(error)}
+          onChange={(html, n) => {
+            setDraft(html)
+            setLength(n)
+            setError("")
+          }}
+        />
+        <FieldError>{error}</FieldError>
+        <CommentCount length={length} />
+      </Field>
+      {/* Enabled while the comment is empty: pressing it says what is missing (ds5: keep the save button enabled). */}
+      <Button type="submit">Add Comment</Button>
+    </form>
   )
 }
 

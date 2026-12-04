@@ -1,4 +1,5 @@
 import { VW_PARAMETER_LIST } from "./vw-parameters"
+import { INITIAL_CASES, caseActivity } from "./cases"
 
 // Mock data for the Titan Foresight prototype (Report Date 10/28/2026).
 
@@ -1053,6 +1054,8 @@ export interface Activity {
   source?: "Titan" | "VisionWeb"
   /** The case it changed, so the case's own Activity Log lists it too. */
   caseId?: string
+  /** How the case's own Activity Log says it, without the case's ID: "added comment." for "added comment to case 104882." */
+  caseAction?: string
 }
 
 const STATUS_WORD: Record<WorkStatus, string> = { unworked: "Unworked", wip: "WIP", worked: "Worked" }
@@ -1105,6 +1108,9 @@ export function initialActivity(): Record<string, Activity[]> {
       work(VW_WORK[m.mid], alerts.filter((a) => a.vwViolated), "VisionWeb", `vw-${m.mid}`)
       for (const n of INITIAL_NOTES[m.mid] ?? [])
         entries.push({ id: `nt-${n.id}`, dateTime: n.dateTime, actor: n.author, source: n.source, action: "added note." })
+      // The cases it starts with: each opening and comment. Newest first, so on a tie the stable sort keeps a comment above
+      // its opening.
+      for (const c of INITIAL_CASES[m.mid] ?? []) entries.push(...caseActivity(c))
       return [m.mid, entries.sort((a, b) => sortKeyOf(b.dateTime) - sortKeyOf(a.dateTime))]
     })
   )
