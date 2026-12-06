@@ -4,14 +4,13 @@ import * as React from "react"
 import Link from "next/link"
 import { ExternalLink, Inbox, X } from "lucide-react"
 
-import { AppContent, Button, PageHeader, RecordLink, toast, useSheet } from "aperia-ds5"
+import { AppPaneContent, Button, PageHeader, ReasonTooltip, RecordLink, toast, useSheet } from "aperia-ds5"
 import { Field, FieldError } from "aperia-ds5"
 import { Card, CardContent, CardHeader, CardTitle, ItemGroup } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { formatDate } from "aperia-ds5/format"
 import { DetailRow, DetailSection } from "@/components/recipes/detail-section"
-import { ReasonAction } from "@/components/recipes/reason-action"
 import { CaseCommentList, CaseSheet, CaseStatusBadge, CommentCount, NONE } from "./merchant-cases"
 import { ActivityItem } from "./merchant-notes"
 import { PaneWindow } from "./pane-window"
@@ -48,9 +47,9 @@ export function CasePane({
   const { close } = useCasePane(mid)
   return (
     <PaneWindow className={className} style={style} aria-label="Case">
-      <AppContent>
+      <AppPaneContent>
         <CaseBody mid={mid} id={id} onClose={close} />
-      </AppContent>
+      </AppPaneContent>
     </PaneWindow>
   )
 }
@@ -110,11 +109,11 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
           <>
             {/* Shown to everyone, so the case's actions stay in one place; only its opener can use it, and the tooltip
                 says why for everyone else. */}
-            <ReasonAction reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
+            <ReasonTooltip reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
               <Button variant="outline" onClick={onEdit} disabled={!editable}>
                 Edit Case
               </Button>
-            </ReasonAction>
+            </ReasonTooltip>
             {/* The case is worked in VisionWeb (a demo link, as elsewhere). */}
             <Button asChild>
               <a href="#" onClick={(e) => e.preventDefault()}>

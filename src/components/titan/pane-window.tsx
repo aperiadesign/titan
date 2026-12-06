@@ -13,7 +13,7 @@ import { X } from "lucide-react"
 
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription } from "aperia-ds5"
 import { AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AppPane, Button } from "aperia-ds5"
-import { SheetClose, SheetDescription, SheetHeader, SheetTitle } from "aperia-ds5"
+import { SheetAction, SheetClose, SheetDescription, SheetHeader, SheetTitle } from "aperia-ds5"
 import { cn } from "@/lib/utils"
 
 type Layer = { element: HTMLElement | null; setBusy: (busy: boolean) => void }
@@ -139,23 +139,14 @@ export function PaneSheet({
               ;(field ?? content).focus({ preventScroll: true })
             }}
           >
-            {actions ? (
-              // The title keeps its line and ends in "…"; the actions sit after it, before the ×, without growing the header.
-              <SheetHeader className="flex-row items-center gap-2 pr-12">
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <SheetTitle className="pr-0">{title}</SheetTitle>
-                  {description !== undefined && <SheetDescription>{description}</SheetDescription>}
-                </div>
-                <div className="-my-1.5 flex shrink-0 items-center gap-2">{actions}</div>
-              </SheetHeader>
-            ) : (
-              <SheetHeader>
-                <SheetTitle>{title}</SheetTitle>
-                {description !== undefined && <SheetDescription>{description}</SheetDescription>}
-              </SheetHeader>
-            )}
+            {/* A view action, such as Open in Split View, is aperia-ds5's SheetAction: on the title's line, before the ×. */}
+            <SheetHeader>
+              <SheetTitle>{title}</SheetTitle>
+              {description !== undefined && <SheetDescription>{description}</SheetDescription>}
+              {actions && <SheetAction>{actions}</SheetAction>}
+            </SheetHeader>
             <SheetClose asChild>
-              <Button variant="ghost" size="icon-sm" className="absolute top-3.5 right-3" aria-label="Close">
+              <Button variant="ghost" size="icon-sm" className="absolute top-3.5 right-3 pointer-coarse:top-2.5" aria-label="Close">
                 <X />
               </Button>
             </SheetClose>

@@ -3,8 +3,7 @@
 import * as React from "react"
 import { Columns2, ExternalLink } from "lucide-react"
 
-import { Button, PageProperty, SheetFooter, type useSheet } from "aperia-ds5"
-import { ReasonAction } from "@/components/recipes/reason-action"
+import { Button, PageProperty, ReasonTooltip, SheetFooter, type useSheet } from "aperia-ds5"
 import { CaseActivityLogCard, CaseCommentsCard, CaseDetailsCard, useCaseProperties } from "./case-pane"
 import { CaseForm } from "./merchant-cases"
 import { PaneSheet } from "./pane-window"
@@ -97,11 +96,11 @@ function CaseRead({ mid, c, editable, onEdit }: { mid: string; c: RiskCase; edit
       </div>
       <SheetFooter>
         {/* Shown to everyone, so the case's actions stay in one place; the tooltip says why for anyone but its opener. */}
-        <ReasonAction reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
+        <ReasonTooltip reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
           <Button variant="outline" onClick={onEdit} disabled={!editable}>
             Edit Case
           </Button>
-        </ReasonAction>
+        </ReasonTooltip>
         {/* The case is worked in VisionWeb (a demo link, as elsewhere). */}
         <Button asChild>
           <a href="#" onClick={(e) => e.preventDefault()}>

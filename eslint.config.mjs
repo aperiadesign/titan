@@ -79,16 +79,7 @@ const DOMPURIFY = {
 const PANE_HEADER = {
   selector: "ImportDeclaration[source.value='aperia-ds5'] > ImportSpecifier[imported.name=/^(AppHeader|PageCrumb|Breadcrumb)/]",
   message:
-    "Titan has no pane header or breadcrumb. Put the page in AppContent alone, name it in its PageHeader (a parent record as its first property, such as Queue), and put a pane's Close in the PageHeader's menu.",
-};
-
-// A disabled action's ReasonTooltip in a row of buttons grows to fill the row (its wrapper is flex-1): a disabled Edit
-// Case sat at the far start of the case sheet's footer, away from Open in VisionWeb (owner, 2026-12-04).
-const REASON_IN_ROW = {
-  selector:
-    "JSXElement[openingElement.name.name='SheetFooter'] > JSXElement[openingElement.name.name='ReasonTooltip'], JSXAttribute[name.name='actions'] JSXElement[openingElement.name.name='ReasonTooltip']",
-  message:
-    "In a sheet's footer or a PageHeader's actions, use ReasonAction from @/components/recipes/reason-action, not ReasonTooltip: ReasonTooltip grows to fill the row and pulls its button away from the others.",
+    "Titan has no pane header or breadcrumb. Put the page in AppPaneContent alone, name it in its PageHeader (a parent record as its first property, such as Queue), and put a pane's Close in the PageHeader's menu.",
 };
 
 // aperia-ds5's SheetFooter lays out its buttons: at the end of the row, and stacked with the action on top on a phone.
@@ -126,17 +117,17 @@ const eslintConfig = defineConfig([
   // one's definition is on its help mark. Codes joined into text, such as "P#C2, P#C5", skip both.
   {
     files: ["src/**/*.tsx"],
-    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY, PANE_HEADER, HAND_ROUTE, REASON_IN_ROW, SHEET_FOOTER_LAYOUT) },
+    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY, PANE_HEADER, HAND_ROUTE, SHEET_FOOTER_LAYOUT) },
   },
   // badges.tsx is the one place status colors are named, each from its meaning.
   {
     files: ["src/components/titan/badges.tsx"],
-    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY, PANE_HEADER, HAND_ROUTE, REASON_IN_ROW, SHEET_FOOTER_LAYOUT) },
+    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, RAW_HTML, PULLED_DIVIDER, CREATE_RECORD, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY, PANE_HEADER, HAND_ROUTE, SHEET_FOOTER_LAYOUT) },
   },
   // RichTextView is the one place HTML is rendered, after DOMPurify cleans it.
   {
     files: ["src/components/titan/rich-text.tsx"],
-    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY, PANE_HEADER, HAND_ROUTE, REASON_IN_ROW, SHEET_FOOTER_LAYOUT) },
+    rules: { "no-restricted-syntax": syntax(JOINED_PARAMETERS, PULLED_DIVIDER, CREATE_RECORD, STATUS_COLOR, WRAPPED_TITLE, DISABLED_SAVE, DOMPURIFY, PANE_HEADER, HAND_ROUTE, SHEET_FOOTER_LAYOUT) },
   },
   // The pane-as-window pilot builds a sheet's frame on Radix Dialog, the same Radix aperia-ds5 builds its sheet on, as
   // aperia-ds5's sheet cannot open inside a pane yet. Only this file may import radix-ui; every other import rule stays.

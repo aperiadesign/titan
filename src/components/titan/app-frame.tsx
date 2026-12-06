@@ -2,7 +2,7 @@
 
 import { usePathname } from "next/navigation"
 
-import { AppContent } from "aperia-ds5"
+import { AppPaneContent } from "aperia-ds5"
 
 /**
  * The page column, wired once in the layout for every page. Titan has no pane header and no breadcrumb (owner,
@@ -12,5 +12,5 @@ import { AppContent } from "aperia-ds5"
 export function AppFrame({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
   // A new page starts at its top: the layout keeps this scroll area between pages, so a new one per address.
-  return <AppContent key={pathname}>{children}</AppContent>
+  return <AppPaneContent key={pathname}>{children}</AppPaneContent>
 }
