@@ -37,6 +37,7 @@ import { DqDetailsLink, OpenInVisionWeb, QueueLink, actionsColumn } from "./link
 import { WorkStatusBadge } from "./work-actions"
 import { Dispositions } from "./alert-grid"
 import { PersonName } from "./person"
+import { ParameterCode, nameOf } from "./parameter-help"
 
 /** An empty table's place in a card: an icon and "No [Items]". */
 export function NoRows({ title }: { title: string }) {
@@ -181,6 +182,72 @@ export function AlertStatusGrid({ merchant }: { merchant: Merchant }) {
     [workOf]
   )
   return <AlertsGrid rows={all} columns={columns} filters={filters} search="Search queues or parameters" empty="No Alerts" />
+}
+
+type ViolatedParameter = { code: string; name: string; first: string; latest: string }
+
+/** A date and time's moment, to compare two of them. */
+const at = (text: string) => toDate(text).getTime()
+
+/**
+ * The parameters the merchant violated today, Mastercard's and VisionWeb's, one row each, read only: when each first
+ * alerted (Alert Date) and when it last did (History Date), from its whole history. No queue, work status or
+ * disposition: work belongs to the merchant, not to a parameter.
+ */
+export function ViolatedParameters({ merchant }: { merchant: Merchant }) {
+  const rows = React.useMemo(() => {
+    const today = new Set(allAlertsForMerchant(merchant.mid).flatMap((a) => a.vwViolated ?? a.violated))
+    const byCode = new Map<string, ViolatedParameter>()
+    // Only the dates are read, so any status will do.
+    for (const r of merchantAlertHistoryFor(merchant, () => "unworked"))
+      for (const code of r.params) {
+        if (!today.has(code)) continue
+        const seen = byCode.get(code)
+        if (!seen) byCode.set(code, { code, name: nameOf(code) ?? "", first: r.dateTime, latest: r.dateTime })
+        else {
+          if (at(r.dateTime) < at(seen.first)) seen.first = r.dateTime
+          if (at(r.dateTime) > at(seen.latest)) seen.latest = r.dateTime
+        }
+      }
+    return [...byCode.values()]
+  }, [merchant])
+  // The three columns share the width equally.
+  const columns = React.useMemo<ColumnDef<DataTableFeatures, ViolatedParameter>[]>(
+    () => [
+      {
+        id: "parameter",
+        accessorFn: (p) => `${p.code} ${p.name}`,
+        header: "Parameter",
+        meta: { cellClassName: "w-1/3" },
+        // As every parameter in Titan: its code, with a help mark whose tooltip holds its name and definition.
+        cell: ({ row: { original: p } }) => <ParameterCode code={p.code} />,
+      },
+      {
+        id: "first",
+        accessorFn: (p) => p.first,
+        sortFn: (x, y) => at(x.original.first) - at(y.original.first),
+        header: "Alert Date",
+        meta: { cellClassName: "w-1/3 whitespace-nowrap tabular-nums" },
+      },
+      {
+        id: "latest",
+        accessorFn: (p) => p.latest,
+        sortFn: (x, y) => at(x.original.latest) - at(y.original.latest),
+        header: "History Date",
+        meta: { cellClassName: "w-1/3 whitespace-nowrap tabular-nums" },
+      },
+    ],
+    []
+  )
+  const filters = React.useMemo<FilterField<ViolatedParameter>[]>(
+    () => [
+      { id: "parameter", label: "Parameter", type: "text", read: (p) => `${p.code} ${p.name}` },
+      { id: "first", label: "Alert Date", type: "day", read: (p) => toDate(p.first) },
+      { id: "latest", label: "History Date", type: "day", read: (p) => toDate(p.latest) },
+    ],
+    []
+  )
+  return <AlertsGrid rows={rows} columns={columns} filters={filters} search="Search parameters" empty="No Violated Parameters" />
 }
 
 type Cycle = ReturnType<typeof merchantCyclesFor>[number]

@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * One label and value. With room (19rem), side by side in two columns, values left-aligned so a column of them reads
- * down; the label is one line that ends in "…". Without it, the label over its value, one fact to a row: facts paired
+ * down; a long label wraps, never cut short. Without it, the label over its value, one fact to a row: facts paired
  * two to a row in a narrow card wrapped a date and time onto two lines (owner, 2026-12-04). The value is the record's own
  * detail, so it shows in full and wraps inside its column (`wrap-anywhere`), even a website, an email or an ID with no spaces.
  */
@@ -20,7 +20,7 @@ export function DetailRow({ label, children }: { label: string; children: React.
         "@min-[19rem]/detail:grid-cols-[minmax(0,9rem)_minmax(0,1fr)] @min-[19rem]/detail:items-baseline @min-[19rem]/detail:gap-4 @min-[19rem]/detail:py-1"
       )}
     >
-      <dt className="text-muted-foreground wrap-break-word @min-[19rem]/detail:truncate">{label}</dt>
+      <dt className="text-muted-foreground wrap-break-word">{label}</dt>
       <dd className="min-w-0 wrap-anywhere">{children}</dd>
     </div>
   )
