@@ -23,7 +23,7 @@ import { McScoreCard } from "@/components/titan/mc-score-card"
 import { MerchantInfoCard } from "@/components/titan/merchant-info-card"
 import { MerchantNotes } from "@/components/titan/merchant-notes"
 import { MerchantCases } from "@/components/titan/merchant-cases"
-import { AlertHistory, ViolatedParameters } from "@/components/titan/alert-activity"
+import { AlertHistory, RangeSelect, ViolatedParameters, type Range } from "@/components/titan/alert-activity"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { useTitan } from "@/lib/store"
 import { usePathname, useRouter } from "next/navigation"
@@ -48,24 +48,30 @@ type AlertTab = "parameters" | "history"
  * Violated Parameters and Parameter Violation History in one card titled Alerts: the tabs sit under the title (Card: tabs
  * go inside the card), and the chosen tab's table runs straight in the card to its edges. Alert Status and Today's Cycles
  * are left out until they are confirmed for MVP.
+ *
+ * History's range scopes that one view, so it sits at the end of the tabs row while History is open, not in the list's
+ * toolbar, where it read as a filter. Below md, where the tabs fill the row, it takes a full-width row of its own under
+ * them (owner, 2026-12-07, with aperia-ds5; scripts/range-placement.test.mjs).
  */
 function AlertStatusCard({ merchant }: { merchant: Merchant }) {
   const [tab, setTab] = React.useState<AlertTab>("parameters")
+  const [range, setRange] = React.useState<Range>("90")
   return (
     // No gap of the card's own between its parts: each grid's toolbar holds its own space.
     <Card className="gap-0">
       <CardHeader>
         <CardTitle>Alerts</CardTitle>
       </CardHeader>
-      <CardContent className="pt-4">
+      <CardContent className="flex flex-col gap-2 pt-4 md:flex-row md:items-center md:justify-between">
         <Tabs value={tab} onValueChange={(v) => setTab(v as AlertTab)}>
           <TabsList>
             <TabsTrigger value="parameters">Violated Parameters</TabsTrigger>
             <TabsTrigger value="history">Parameter Violation History</TabsTrigger>
           </TabsList>
         </Tabs>
+        {tab === "history" && <RangeSelect value={range} onChange={setRange} className="max-md:w-full" />}
       </CardContent>
-      {tab === "parameters" ? <ViolatedParameters merchant={merchant} /> : <AlertHistory merchant={merchant} />}
+      {tab === "parameters" ? <ViolatedParameters merchant={merchant} /> : <AlertHistory merchant={merchant} range={range} />}
     </Card>
   )
 }

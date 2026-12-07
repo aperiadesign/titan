@@ -5,7 +5,7 @@ import * as React from "react"
 import { Badge, Card, CardContent, CardHeader, CardTitle, Tabs, TabsContent, TabsList, TabsTrigger } from "aperia-ds5"
 import { money } from "aperia-ds5/format"
 import { DetailRow, DetailSection } from "@/components/recipes/detail-section"
-import { MERCHANT_INFO, type Merchant } from "@/lib/data"
+import { MERCHANT_INFO, mcBand, type Merchant } from "@/lib/data"
 import { MEANING_BADGE } from "./badges"
 
 /** A missing value: a muted em dash. */
@@ -36,6 +36,9 @@ export function MerchantInfoCard({ merchant }: { merchant: Merchant }) {
           </TabsList>
           <TabsContent value="profile">
             <DetailSection>
+              {/* Mastercard's risk level, the band of its score, named so it is not taken for VisionWeb's (requirement:
+                  "Label the risk level as Mastercard risk level"; scripts/parameter-name.test.mjs). */}
+              <DetailRow label="Mastercard Risk Level">{mcBand(merchant.mcScore)}</DetailRow>
               <DetailRow label="Watch">{r.watch ? "Yes" : "No"}</DetailRow>
               <DetailRow label="Multi-Watch">{r.multiWatch}</DetailRow>
               <DetailRow label="Profile">{r.profile}</DetailRow>
