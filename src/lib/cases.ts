@@ -64,27 +64,13 @@ export const CASE_PEOPLE = [
 
 /** A case's status: its group, and a status inside it when it has one, as VisionWeb's Statuses list sets them for Risk:
  * Open holds Assigned and Waiting on Merchant, On Hold holds Management Review. A case opened in Titan starts at Risk's
- * default, Open; its opener changes it in Titan, anyone else in VisionWeb. */
+ * default, Open. Only VisionWeb changes it: Titan shows it and never sets it. */
 export const CASE_GROUPS = ["Open", "On Hold", "Reopened", "Closed"] as const
 export type CaseGroup = (typeof CASE_GROUPS)[number]
 export interface CaseStatus {
   group: CaseGroup
   status?: string
 }
-
-/** Every status a case can have, in VisionWeb's order: each group, then the statuses inside it. */
-export const CASE_STATUSES: CaseStatus[] = [
-  { group: "Open" },
-  { group: "Open", status: "Assigned" },
-  { group: "Open", status: "Waiting on Merchant" },
-  { group: "On Hold" },
-  { group: "On Hold", status: "Management Review" },
-  { group: "Reopened" },
-  { group: "Closed" },
-]
-
-/** A status as VisionWeb names it: its group, then the status inside it, "Open · Waiting on Merchant". */
-export const statusLabel = (s: CaseStatus) => (s.status ? `${s.group} · ${s.status}` : s.group)
 
 export interface CaseComment {
   id: string
@@ -107,11 +93,9 @@ export interface CaseDraft {
   outcome: string
   /** A new comment, as HTML, added to the case's comments when it saves. */
   comment: string
-  /** Its status, when editing a case; a new case starts Open. */
-  status?: CaseStatus
 }
 
-export interface RiskCase extends Omit<CaseDraft, "comment" | "status"> {
+export interface RiskCase extends Omit<CaseDraft, "comment"> {
   id: string
   mid: string
   status: CaseStatus
@@ -121,16 +105,14 @@ export interface RiskCase extends Omit<CaseDraft, "comment" | "status"> {
   comments: CaseComment[]
 }
 
-/** What saving a case changes, as entries for its merchant's Activity Log: Status and Assigned To each by name, from
+/** What saving a case changes, as entries for its merchant's Activity Log: Assigned To by name, from
  * the old value to the new, as Work Status is; any other field as one edit. Oldest first, the order they are logged in. */
 export function caseChanges(before: RiskCase, patch: Partial<Omit<CaseDraft, "comment">>): Omit<Activity, "id" | "dateTime">[] {
   const id = before.id
   const out: Omit<Activity, "id" | "dateTime">[] = []
-  const { status, assignee, ...rest } = patch
+  const { assignee, ...rest } = patch
   const edited = (Object.keys(rest) as (keyof typeof rest)[]).some((k) => JSON.stringify(rest[k]) !== JSON.stringify(before[k]))
   if (edited) out.push({ action: `edited case ${id}.`, caseAction: "edited case.", caseId: id })
-  if (status && statusLabel(status) !== statusLabel(before.status))
-    out.push({ action: `changed Status of case ${id}`, caseAction: "changed Status", change: { from: statusLabel(before.status), to: statusLabel(status) }, caseId: id })
   if (assignee !== undefined && assignee !== before.assignee)
     out.push({ action: `changed Assigned To of case ${id}`, caseAction: "changed Assigned To", change: { from: before.assignee || "—", to: assignee || "—" }, caseId: id })
   return out
@@ -183,7 +165,6 @@ export const draftOf = (c: RiskCase): CaseDraft => ({
   actions: [...c.actions],
   outcome: c.outcome,
   comment: "",
-  status: { ...c.status },
 })
 
 /** Merchants' cases, newest first: one Dana Ruiz opened in Titan (she edits it), one Marcus Lee opened (read only to her),

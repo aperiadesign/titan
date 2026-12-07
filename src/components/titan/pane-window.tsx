@@ -68,12 +68,15 @@ export function PaneSheet({
   onOpenChange,
   title,
   description,
+  actions,
   children,
 }: {
   open: boolean
   onOpenChange: (open: boolean) => void
   title: React.ReactNode
   description?: React.ReactNode
+  /** Header buttons on the title's line, before its ×, such as Open in Split View. */
+  actions?: React.ReactNode
   children: React.ReactNode
 }) {
   const layer = React.use(PaneLayer)
@@ -136,12 +139,23 @@ export function PaneSheet({
               ;(field ?? content).focus({ preventScroll: true })
             }}
           >
-            <SheetHeader>
-              <SheetTitle>{title}</SheetTitle>
-              {description !== undefined && <SheetDescription>{description}</SheetDescription>}
-            </SheetHeader>
+            {actions ? (
+              // The title keeps its line and ends in "…"; the actions sit after it, before the ×, without growing the header.
+              <SheetHeader className="flex-row items-center gap-2 pr-12">
+                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+                  <SheetTitle className="pr-0">{title}</SheetTitle>
+                  {description !== undefined && <SheetDescription>{description}</SheetDescription>}
+                </div>
+                <div className="-my-1.5 flex shrink-0 items-center gap-2">{actions}</div>
+              </SheetHeader>
+            ) : (
+              <SheetHeader>
+                <SheetTitle>{title}</SheetTitle>
+                {description !== undefined && <SheetDescription>{description}</SheetDescription>}
+              </SheetHeader>
+            )}
             <SheetClose asChild>
-              <Button variant="ghost" size="icon-sm" className="absolute top-3 right-3" aria-label="Close">
+              <Button variant="ghost" size="icon-sm" className="absolute top-3.5 right-3" aria-label="Close">
                 <X />
               </Button>
             </SheetClose>

@@ -96,3 +96,17 @@ test("a comment written with the case, on the same minute, lists above its openi
   assert.deepEqual(caseLog(c, caseActivity(c)).map((a) => a.action), ["added comment.", "opened case."],
     "On a tie, list the later event first")
 })
+
+test("Titan never sets a case's Status: VisionWeb owns it", async () => {
+  const { draftOf } = await import("../src/lib/cases.ts")
+  const c = {
+    id: "1", mid: "m", title: "T", priority: "High", ownershipGroup: "G", assignee: "", followUp: "", issues: [], actions: [],
+    outcome: "", status: { group: "Open" }, createdBy: "A", createdAt: "", updatedAt: "", comments: [],
+  }
+  assert.equal("status" in draftOf(c), false,
+    "Leave Status out of a case's draft (draftOf): Titan shows a case's Status and only VisionWeb changes it")
+  const { readFileSync } = await import("node:fs")
+  const form = readFileSync(new URL("../src/components/titan/merchant-cases.tsx", import.meta.url), "utf8")
+  assert.doesNotMatch(form, /FieldLabel[^>]*>\s*Status\s*</,
+    "Take the Status field out of Add Case and Edit Case: a case's Status is VisionWeb's, shown on the case, never edited in Titan")
+})

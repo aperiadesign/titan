@@ -4,13 +4,14 @@ import * as React from "react"
 import Link from "next/link"
 import { ExternalLink, Inbox, X } from "lucide-react"
 
-import { AppContent, Button, PageHeader, ReasonTooltip, RecordLink, toast, useSheet } from "aperia-ds5"
+import { AppContent, Button, PageHeader, RecordLink, toast, useSheet } from "aperia-ds5"
 import { Field, FieldError } from "aperia-ds5"
 import { Card, CardContent, CardHeader, CardTitle, ItemGroup } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { formatDate } from "aperia-ds5/format"
 import { DetailRow, DetailSection } from "@/components/recipes/detail-section"
+import { ReasonAction } from "@/components/recipes/reason-action"
 import { CaseCommentList, CaseSheet, CaseStatusBadge, CommentCount, NONE } from "./merchant-cases"
 import { ActivityItem } from "./merchant-notes"
 import { PaneWindow } from "./pane-window"
@@ -99,23 +100,21 @@ function CaseBody({ mid, id, onClose }: { mid: string; id: string; onClose?: () 
 
 function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdit: () => void; onClose?: () => void }) {
   const editable = canEditCase(c, CURRENT_USER.name)
-  const merchant = getMerchant(mid)
-  // Back to the merchant at the address the case sits under: under its queue when opened from one.
-  const queueId = queueOfPath(usePathname())
+  const properties = useCaseProperties(mid, c)
   return (
     <>
-      {/* The case's facts, its ID and who opened it when included, as properties: label over value, one row of them. */}
+      {/* The case's facts, as properties: label over value, one row of them. */}
       <PageHeader
         title={c.title}
         actions={
           <>
             {/* Shown to everyone, so the case's actions stay in one place; only its opener can use it, and the tooltip
                 says why for everyone else. */}
-            <ReasonTooltip reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
+            <ReasonAction reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
               <Button variant="outline" onClick={onEdit} disabled={!editable}>
                 Edit Case
               </Button>
-            </ReasonTooltip>
+            </ReasonAction>
             {/* The case is worked in VisionWeb (a demo link, as elsewhere). */}
             <Button asChild>
               <a href="#" onClick={(e) => e.preventDefault()}>
@@ -127,26 +126,7 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
         // In the pane beside the merchant: the pane's own Close, in the menu slot, which stays at the end of the title's
         // line on a phone too.
         menu={onClose && <PaneClose label="Close Case" onClick={onClose} />}
-        properties={[
-          // The merchant the case is about, first, so a case read on its own page or shared still says whose it is.
-          [
-            "Merchant",
-            merchant ? (
-              <RecordLink key="merchant" asChild>
-                <Link href={merchantHref(merchant.mid, queueId)}>{merchant.name}</Link>
-              </RecordLink>
-            ) : (
-              <span key="merchant" className="tabular-nums">{mid}</span>
-            ),
-          ],
-          ["Case ID", <span key="id" className="tabular-nums">{c.id}</span>],
-          ["Status", <CaseStatusBadge key="status" status={c.status} />],
-          ["Priority", c.priority],
-          ["Assigned To", <PersonName key="assignee" name={c.assignee || undefined} />],
-          ["Follow-up", c.followUp ? formatDate(c.followUp) : NONE],
-          ["Opened By", <PersonName key="opener" name={c.createdBy} />],
-          ["Opened On", <span key="opened" className="tabular-nums">{c.createdAt}</span>],
-        ]}
+        properties={properties}
       />
       {/* The merchant page's split: a main column and a side column (9/3) from the page container's large width (60rem),
           each card at its own height; one column, main first, below it. Comments are the case's main action, so they take
@@ -155,26 +135,72 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
         <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-9">
           <CaseCommentsCard mid={mid} c={c} canComment={editable} />
         </div>
-        <div className="grid grid-cols-[minmax(0,1fr)] gap-4 @min-page-lg:col-span-3">
-          <Card>
-            <CardHeader>
-              <CardTitle>Details</CardTitle>
-            </CardHeader>
-            <CardContent>
-              {/* The same rows as Merchant Information: side by side with room, the label over its value without. */}
-              <DetailSection>
-                <DetailRow label="Ownership Group" wide>{c.ownershipGroup}</DetailRow>
-                <DetailRow label="Issues" wide>{lines(c.issues)}</DetailRow>
-                <DetailRow label="Actions" wide>{lines(c.actions)}</DetailRow>
-                <DetailRow label="Outcome">{c.outcome || NONE}</DetailRow>
-                <DetailRow label="Last Updated" wide>{c.updatedAt}</DetailRow>
-              </DetailSection>
-            </CardContent>
-          </Card>
+        {/* Below the large width the side column dissolves into the page's one column, so its Details can lead it: the case's
+            facts first on a phone, then its Comments, then its Activity Log. */}
+        <div className="contents @min-page-lg:col-span-3 @min-page-lg:grid @min-page-lg:grid-cols-[minmax(0,1fr)] @min-page-lg:gap-4">
+          <CaseDetailsCard c={c} className="order-first @min-page-lg:order-none" />
           <CaseActivityLogCard mid={mid} c={c} />
         </div>
       </div>
     </>
+  )
+}
+
+/**
+ * A case's facts, label over value, in one list for its page header and its sheet, so both show the same ones in the same
+ * order (the sheet mirrors the page).
+ */
+export function useCaseProperties(mid: string, c: RiskCase): [string, React.ReactNode][] {
+  const merchant = getMerchant(mid)
+  // Back to the merchant at the address the case sits under: under its queue when opened from one.
+  const queueId = queueOfPath(usePathname())
+  return [
+    // The merchant the case is about, first, so a case read on its own page or shared still says whose it is.
+    [
+      "Merchant",
+      merchant ? (
+        <RecordLink key="merchant" asChild>
+          <Link href={merchantHref(merchant.mid, queueId)}>{merchant.name}</Link>
+        </RecordLink>
+      ) : (
+        <span key="merchant" className="tabular-nums">{mid}</span>
+      ),
+    ],
+    ["Case ID", <span key="id" className="tabular-nums">{c.id}</span>],
+    ["Status", <CaseStatusBadge key="status" status={c.status} />],
+    // What the case came to, beside its status, as VisionWeb sets both.
+    ["Outcome", c.outcome || NONE],
+    ["Priority", c.priority],
+    ["Assigned To", <PersonName key="assignee" name={c.assignee || undefined} />],
+    ["Follow-up", c.followUp ? formatDate(c.followUp) : NONE],
+  ]
+}
+
+/** The case's details beyond its facts, the same card in the pane and in the sheet (Card: a group keeps its card
+ *  wherever it shows). */
+export function CaseDetailsCard({ c, className }: { c: RiskCase; className?: string }) {
+  return (
+    <Card className={className}>
+      <CardHeader>
+        <CardTitle>Details</CardTitle>
+      </CardHeader>
+      <CardContent>
+        {/* The same rows as Merchant Information: side by side with room, the label over its value without. */}
+        <DetailSection>
+          <DetailRow label="Ownership Group">{c.ownershipGroup}</DetailRow>
+          <DetailRow label="Issues">{lines(c.issues)}</DetailRow>
+          <DetailRow label="Actions">{lines(c.actions)}</DetailRow>
+          {/* Who opened the case and when, then when it last changed: the record's history, last in its details. */}
+          <DetailRow label="Opened By">
+            <PersonName name={c.createdBy} />
+          </DetailRow>
+          <DetailRow label="Opened On">
+            <span className="tabular-nums">{c.createdAt}</span>
+          </DetailRow>
+          <DetailRow label="Last Updated">{c.updatedAt}</DetailRow>
+        </DetailSection>
+      </CardContent>
+    </Card>
   )
 }
 
@@ -195,7 +221,7 @@ export const emptyState = (title: string) => (
  * first. Comments never change once added, as in VisionWeb. Only the case's opener adds to it in Titan, as only they
  * edit it.
  */
-function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; canComment: boolean }) {
+export function CaseCommentsCard({ mid, c, canComment }: { mid: string; c: RiskCase; canComment: boolean }) {
   const comments = c.comments
   return (
     <Card>
@@ -269,7 +295,7 @@ export function CaseCommentForm({ mid, c }: { mid: string; c: RiskCase }) {
 }
 
 /** The case's Activity Log, newest first, as the merchant's: who opened it, each comment, and each edit in Titan. */
-function CaseActivityLogCard({ mid, c }: { mid: string; c: RiskCase }) {
+export function CaseActivityLogCard({ mid, c }: { mid: string; c: RiskCase }) {
   const { activity } = useTitan()
   const log = React.useMemo(() => caseLog(c, activity[mid] ?? []), [c, activity, mid])
   return (

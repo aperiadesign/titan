@@ -28,11 +28,11 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
     // The avatar centres on the name and time (the Item would pin it to the top), and the note sits close under them.
     <Item className="flex-wrap gap-y-2">
       <ItemMedia className="self-center">
-        <Avatar size="lg" colors={avatarColors(note.author)} label={note.author}>
+        <Avatar colors={avatarColors(note.author)} label={note.author}>
           <AvatarFallback>{initials(note.author)}</AvatarFallback>
         </Avatar>
       </ItemMedia>
-      <ItemContent>
+      <ItemContent className="gap-0">
         <ItemTitle>{note.author}</ItemTitle>
         <ItemDescription>{note.dateTime}</ItemDescription>
       </ItemContent>
@@ -126,13 +126,13 @@ export function ActivityItem({ entry, last }: { entry: Activity; last: boolean }
       {/* The picture's column stretches the entry's height, so the line under it can fill it. */}
       <ItemMedia className="flex-col justify-start gap-2 group-has-data-[slot=item-description]/item:self-stretch">
         {entry.actor ? (
-          // The same size as a note's avatar.
-          <Avatar size="lg" colors={avatarColors(entry.actor)} label={entry.actor}>
+          // The same size as a note's avatar, ds5's default (scripts/author-avatar.test.mjs).
+          <Avatar colors={avatarColors(entry.actor)} label={entry.actor}>
             <AvatarFallback>{initials(entry.actor)}</AvatarFallback>
           </Avatar>
         ) : (
           // The gear in a muted circle the avatar's size, so every line's title starts on one edge.
-          <span className="bg-muted text-muted-foreground flex size-10 items-center justify-center rounded-full">
+          <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
             <Settings className="size-4" />
           </span>
         )}
@@ -142,22 +142,26 @@ export function ActivityItem({ entry, last }: { entry: Activity; last: boolean }
         {!last && <Separator orientation="vertical" className="-mb-[20px] min-h-0 flex-1 data-vertical:self-center" />}
       </ItemMedia>
       <ItemContent>
-        {/* A sentence that wraps, not a one-line title: all of it in one span, as ItemTitle keeps loose text to one line
-            that ends in "…" (endWithEllipsis), which broke the line inside the actor's name. Raised with aperia-ds5. */}
-        <ItemTitle className="block font-normal">
-          <span>
-            <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
-            {/* A status change's "from" and "to" step back, so the two statuses read first. */}
-            {entry.change ? (
-              <>
-                {" "}
-                <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
-                <span className="text-muted-foreground">to</span> {entry.change.to}.
-              </>
-            ) : null}
-          </span>
-        </ItemTitle>
-        <ItemDescription>{entry.dateTime}</ItemDescription>
+        {/* The sentence and its time sit close, as a note's name and time do; what follows keeps ItemContent's gap. */}
+        <div className="flex flex-col">
+          {/* A sentence that wraps, not a one-line title: all of it in one span, as ItemTitle keeps loose text to one
+              line that ends in "…" (endWithEllipsis), which broke the line inside the actor's name. Raised with
+              aperia-ds5. */}
+          <ItemTitle className="block font-normal">
+            <span>
+              <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
+              {/* A status change's "from" and "to" step back, so the two statuses read first. */}
+              {entry.change ? (
+                <>
+                  {" "}
+                  <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
+                  <span className="text-muted-foreground">to</span> {entry.change.to}.
+                </>
+              ) : null}
+            </span>
+          </ItemTitle>
+          <ItemDescription>{entry.dateTime}</ItemDescription>
+        </div>
         {queue && (
           <span className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs">
             <QueueSourceLogo queue={queue} size="small" />

@@ -42,25 +42,25 @@ export function MerchantInfoCard({ merchant }: { merchant: Merchant }) {
               <DetailRow label="Classification">{show(r.classification)}</DetailRow>
               <DetailRow label="Multiplier">{show(r.multiplier)}</DetailRow>
               {/* How many times the merchant was worked in the last 30 days: a row of its own, so its label shows in full. */}
-              <DetailRow label="Times Worked (Last 30 Days)" wide>{show(r.workedIn30Days)}</DetailRow>
+              <DetailRow label="Times Worked (Last 30 Days)">{show(r.workedIn30Days)}</DetailRow>
             </DetailSection>
           </TabsContent>
           <TabsContent value="account">
             <DetailSection>
               {/* Active is grey, so only Inactive draws the eye. */}
-              <DetailRow label="Merchant Status" wide>
+              <DetailRow label="Merchant Status">
                 <Badge variant="secondary" className={info.status === "Inactive" ? MEANING_BADGE.progress : undefined}>
                   {info.status}
                 </Badge>
               </DetailRow>
               {/* The MCC with its category, which the page header leaves out to stay short. "MCC", as the header and the
                   tables name it (VisionWeb's Risk Report says SIC/MCC). */}
-              <DetailRow label="MCC" wide>{`${a.sicMcc} ${merchant.mccDescription}`}</DetailRow>
+              <DetailRow label="MCC">{`${a.sicMcc} ${merchant.mccDescription}`}</DetailRow>
               <DetailRow label="Boarded">{merchant.boarded}</DetailRow>
-              <DetailRow label="Owner" wide>{show(a.owner)}</DetailRow>
+              <DetailRow label="Owner">{show(a.owner)}</DetailRow>
               <DetailRow label="Phone">{show(a.phone)}</DetailRow>
-              <DetailRow label="Address" wide>{show(a.address)}</DetailRow>
-              <DetailRow label="URL" wide>{show(a.url)}</DetailRow>
+              <DetailRow label="Address">{show(a.address)}</DetailRow>
+              <DetailRow label="URL">{show(a.url)}</DetailRow>
               <DetailRow label="First Batch Date">{show(a.firstBatchDate)}</DetailRow>
               <DetailRow label="First Batch Amount">
                 {a.firstBatchAmount === undefined ? <Empty /> : money(a.firstBatchAmount)}
