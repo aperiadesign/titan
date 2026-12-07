@@ -39,3 +39,21 @@ test("reads the token list from aperia-ds5's base.css", () => {
   const tokens = declaredTokens(fs.readFileSync("node_modules/aperia-ds5/styles/base.css", "utf8"))
   for (const t of ["--sidebar", "--primary", "--background"]) assert.ok(tokens.has(t), t)
 })
+
+import { checkOverrides } from "./check-css.mjs"
+
+test("passes a TEMP override of the installed aperia-ds5", () => {
+  assert.deepEqual(checkOverrides("/* TEMP aperia-ds5 0.5.0-beta.1: x */ .x {}", "a.css", "0.5.0-beta.1"), [])
+})
+
+test("flags a TEMP override once aperia-ds5 is updated, with what to do instead", () => {
+  const problems = checkOverrides("\n/* TEMP aperia-ds5 0.5.0-beta.1: x */ .x {}", "a.css", "0.5.0-beta.2")
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /a\.css:2 {2}a TEMP override of aperia-ds5 0\.5\.0-beta\.1 outlived it: 0\.5\.0-beta\.2 is installed\. Remove the block/)
+})
+
+test("flags a TEMP override that names no version", () => {
+  const problems = checkOverrides("/* TEMP: remove on aperia-ds5 0.4.3. */ .x {}", "a.css", "0.5.0-beta.1")
+  assert.equal(problems.length, 1)
+  assert.match(problems[0], /names no version\. Open it with "\/\* TEMP aperia-ds5 0\.5\.0-beta\.1:"/)
+})
