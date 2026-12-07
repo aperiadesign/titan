@@ -303,7 +303,7 @@ export function CaseActivityLogCard({ mid, c }: { mid: string; c: RiskCase }) {
       <CardHeader>
         <CardTitle>Activity Log</CardTitle>
       </CardHeader>
-      {/* As the merchant's Activity Log: a divider between entries. */}
+      {/* As the merchant's Activity Log: a line joining the entries' avatars. */}
       <AuthorList items={log} render={(a) => <ActivityItem entry={a} />} />
     </Card>
   )

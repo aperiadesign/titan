@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Ellipsis, Inbox, Pencil, Trash2 } from "lucide-react"
 
-import { Badge, Button, Field, FieldError, Textarea, toast } from "aperia-ds5"
+import { Button, Field, FieldError, Textarea, toast } from "aperia-ds5"
 import { ItemTitle } from "aperia-ds5"
 import { Card, CardContent, CardHeader, CardTitle, Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
@@ -27,6 +27,7 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
       author={note.author}
       title={<ItemTitle>{note.author}</ItemTitle>}
       time={note.dateTime}
+      source={note.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}
       actions={editable && !editing && (
           // One More Actions menu, so the name and time keep the column's width.
           <DropdownMenu>
@@ -86,9 +87,8 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
           </div>
         ) : (
           <div className="flex min-w-0 flex-col items-start gap-1">
-            {/* The note first; under it, where it was written: its queue and the status change it went with (Mark
-                Work), then its system. */}
-            <p className="mb-1 text-sm break-words">{note.body}</p>
+            {/* The note; under it, what it went with: its queue and the status change (Mark Work). */}
+            <p className="text-sm break-words">{note.body}</p>
             {note.queueId && (
               <span className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs">
                 <QueueSourceLogo queue={getQueue(note.queueId)} size="small" />
@@ -96,7 +96,6 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
               </span>
             )}
             {note.change && <span className="text-muted-foreground text-xs">{note.change}</span>}
-            <Badge variant="secondary" className="mt-1">{note.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}</Badge>
           </div>
         )}
     </AuthorItem>
@@ -128,21 +127,18 @@ export function ActivityItem({ entry }: { entry: Activity }) {
         </ItemTitle>
       }
       time={entry.dateTime}
+      // Where a person did it; System's alerts say where on their queue's line.
+      source={entry.source && (entry.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk")}
     >
-      {(queue || entry.detail || entry.source) && (
+      {(queue || entry.detail) && (
       <div className="flex min-w-0 flex-col items-start gap-1">
+        {/* What was done, in full, as a note's text; then the queue that alerted, as context. */}
+        {entry.detail && <p className="text-sm break-words">{entry.detail}</p>}
         {queue && (
           <span className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs">
             <QueueSourceLogo queue={queue} size="small" />
             <span className="truncate">{queue.name}</span>
           </span>
-        )}
-        {entry.detail && <span className="text-muted-foreground text-xs break-words">{entry.detail}</span>}
-        {/* Where a person did it, as on a note; System's alerts show their queue's logo instead. */}
-        {entry.source && (
-          <Badge variant="secondary">
-            {entry.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}
-          </Badge>
         )}
       </div>
       )}
