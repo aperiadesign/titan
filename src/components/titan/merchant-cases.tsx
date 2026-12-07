@@ -43,7 +43,7 @@ import { PersonName } from "./person"
 import { CASE_BADGE } from "./badges"
 import { OpenInVisionWeb, actionsColumn } from "./links"
 import { RichTextEditor, RichTextView, recordRichTextUsage } from "./rich-text"
-import { PaneSheet, useReportDirty } from "./pane-window"
+import { PaneSheet } from "./pane-window"
 import { CaseRecordSheet } from "./case-sheet"
 import { avatarColors } from "@/lib/avatar-colors"
 import { CURRENT_USER } from "@/lib/data"
@@ -246,8 +246,6 @@ export function CaseForm({
   const { openCase, updateCase } = useTitan()
   const form = useSheetForm<CaseDraft>(() => (record ? draftOf(record) : newCaseDraft(CURRENT_USER.name)))
   const { draft, set, errors } = form
-  // Unsaved Changes asks before the pane's sheet closes, once something was typed.
-  useReportDirty(!readOnly && form.dirty)
   // The comment's length in the words users see, from the editor: its HTML is longer.
   const [commentLength, setCommentLength] = React.useState(0)
 
