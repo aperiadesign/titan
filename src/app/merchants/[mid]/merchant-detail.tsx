@@ -23,7 +23,7 @@ import { McScoreCard } from "@/components/titan/mc-score-card"
 import { MerchantInfoCard } from "@/components/titan/merchant-info-card"
 import { MerchantNotes } from "@/components/titan/merchant-notes"
 import { MerchantCases } from "@/components/titan/merchant-cases"
-import { AlertHistory, AlertStatusGrid, TodaysCycles } from "@/components/titan/alert-activity"
+import { AlertHistory, ViolatedParameters } from "@/components/titan/alert-activity"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { useTitan } from "@/lib/store"
 import { usePathname, useRouter } from "next/navigation"
@@ -42,15 +42,15 @@ function minutesOf(time: string) {
 }
 
 
-type AlertTab = "status" | "cycles" | "history"
+type AlertTab = "parameters" | "history"
 
 /**
- * Alert Status, Today's Cycles and Alert History in one card titled Alerts: the tabs sit under the title (Card: tabs go
- * inside the card), Alert History's range at the header's end, and the chosen tab's table runs straight in the card to
- * its edges.
+ * Violated Parameters and Parameter Violation History in one card titled Alerts: the tabs sit under the title (Card: tabs
+ * go inside the card), and the chosen tab's table runs straight in the card to its edges. Alert Status and Today's Cycles
+ * are left out until they are confirmed for MVP.
  */
 function AlertStatusCard({ merchant }: { merchant: Merchant }) {
-  const [tab, setTab] = React.useState<AlertTab>("status")
+  const [tab, setTab] = React.useState<AlertTab>("parameters")
   return (
     // No gap of the card's own between its parts: each grid's toolbar holds its own space.
     <Card className="gap-0">
@@ -60,13 +60,12 @@ function AlertStatusCard({ merchant }: { merchant: Merchant }) {
       <CardContent className="pt-4">
         <Tabs value={tab} onValueChange={(v) => setTab(v as AlertTab)}>
           <TabsList>
-            <TabsTrigger value="status">Alert Status</TabsTrigger>
-            <TabsTrigger value="cycles">Today&apos;s Cycles</TabsTrigger>
-            <TabsTrigger value="history">Alert History</TabsTrigger>
+            <TabsTrigger value="parameters">Violated Parameters</TabsTrigger>
+            <TabsTrigger value="history">Parameter Violation History</TabsTrigger>
           </TabsList>
         </Tabs>
       </CardContent>
-      {tab === "status" ? <AlertStatusGrid merchant={merchant} /> : tab === "cycles" ? <TodaysCycles merchant={merchant} /> : <AlertHistory merchant={merchant} />}
+      {tab === "parameters" ? <ViolatedParameters merchant={merchant} /> : <AlertHistory merchant={merchant} />}
     </Card>
   )
 }
@@ -261,8 +260,8 @@ export function MerchantDetail({ mid }: { mid: string }) {
         menu={paneOpen && <PaneClose label="Close Merchant" onClick={() => router.push(caseHref(paneOpen.mid, paneOpen.id, queueId))} />}
         properties={[
           // The merchant's work, first among its facts, read at a glance: its Work Status, with a lock while someone holds
-          // it. Who holds it is the lock's and the banner's to say, so there is no Assignee. Dispositions are each alert's
-          // outcome, so they are in Alert Status, per alert, not here. For a merchant only VisionWeb alerted on, it is
+          // it. Who holds it is the lock's and the banner's to say, so there is no Assignee.
+          // For a merchant only VisionWeb alerted on, it is
           // VisionWeb's: Open in VisionWeb, the page's main action, says so.
           !!work && [
             "Work Status",

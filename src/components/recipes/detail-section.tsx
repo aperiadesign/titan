@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils"
 
 /**
  * One label and value. With room (19rem), side by side in two columns, values left-aligned so a column of them reads
- * down; the label is one line that ends in "…". Without it, the label over its value, and short facts pair up two to a
+ * down; a long label wraps, never cut short. Without it, the label over its value, and short facts pair up two to a
  * row; a `wide` one (an address, a list) takes the whole row. The value is the record's own detail, so it shows in full
  * and wraps inside its column (`wrap-anywhere`), even a website, an email or an ID with no spaces.
  */
@@ -32,7 +32,7 @@ export function DetailRow({
         wide && "col-span-full"
       )}
     >
-      <dt className="text-muted-foreground wrap-break-word @min-[19rem]/detail:truncate">{label}</dt>
+      <dt className="text-muted-foreground wrap-break-word">{label}</dt>
       <dd className="min-w-0 wrap-anywhere">{children}</dd>
     </div>
   )

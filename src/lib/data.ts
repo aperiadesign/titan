@@ -1156,20 +1156,16 @@ export function formatSigned(n: number, suffix = "") {
  * details. Titan shows them beside the MC Score, read only.
  */
 export interface MerchantInfo {
+  /** Whether the merchant is active: Account Details' Merchant Status. */
+  status: "Active" | "Inactive"
   riskProfile: {
     watch: boolean
-    /** The merchant's status in VisionWeb, such as "In Review". */
-    status: string
+    /** How many times the merchant was worked in the last 30 days. */
+    workedIn30Days?: number
     profile: string
     multiWatch: string
-    worked: number
-    parametersWorked: number
-    workedIn30Days?: number
     classification?: string
     multiplier?: string
-    riskLevel: string
-    /** VisionWeb's Risk Score, out of 100. */
-    riskScore: number
   }
   account: {
     firstBatchAmount?: number
@@ -1189,48 +1185,59 @@ export interface MerchantInfo {
 
 export const MERCHANT_INFO: Record<string, MerchantInfo> = {
   "492001837716": {
-    riskProfile: { watch: true, status: "In Review", profile: "Restaurant", multiWatch: "ISO", worked: 4, parametersWorked: 6, workedIn30Days: 2, classification: "Standard", multiplier: "1.0", riskLevel: "High", riskScore: 82 },
+    status: "Active",
+    riskProfile: { watch: true, workedIn30Days: 2, profile: "Restaurant", multiWatch: "ISO", classification: "Standard", multiplier: "1.0" },
     account: { firstBatchAmount: 1240.5, firstBatchDate: "03/18/2024", lastBatch: "10/27/2026", lastStatement: "10/01/2026", sicMcc: "5812", owner: "Dana Whitfield", phone: "(402) 555-0148", address: "214 Harbor Ln, Papillion, NE 68046", url: "harborlanebistro.com", reserveIndicator: "No" },
   },
   "492001902245": {
-    riskProfile: { watch: true, status: "Open", profile: "Digital Goods", multiWatch: "ISO", worked: 7, parametersWorked: 11, workedIn30Days: 3, classification: "Elevated", multiplier: "1.5", riskLevel: "High", riskScore: 89 },
+    status: "Active",
+    riskProfile: { watch: true, workedIn30Days: 3, profile: "Digital Goods", multiWatch: "ISO", classification: "Elevated", multiplier: "1.5" },
     account: { firstBatchAmount: 310, firstBatchDate: "07/02/2025", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5816", owner: "Priya Nandakumar", phone: "(512) 555-0193", address: "88 Congress Ave, Austin, TX 78701", url: "apexdigitalgoods.com", advanceDepositPct: "15%", reserveIndicator: "Yes", reserveTarget: 25000 },
   },
   "492001655390": {
-    riskProfile: { watch: false, status: "Closed", profile: "Auto Service", multiWatch: "No", worked: 2, parametersWorked: 2, workedIn30Days: 1, classification: "Standard", riskLevel: "Medium", riskScore: 61 },
+    status: "Inactive",
+    riskProfile: { watch: false, workedIn30Days: 1, profile: "Auto Service", multiWatch: "No", classification: "Standard" },
     account: { firstBatchAmount: 2875.2, firstBatchDate: "11/23/2022", lastBatch: "10/27/2026", lastStatement: "10/01/2026", sicMcc: "7538", owner: "Luis Ortega", phone: "(614) 555-0127", address: "4410 Northgate Blvd, Columbus, OH 43229", reserveIndicator: "No" },
   },
   "492002114068": {
-    riskProfile: { watch: false, status: "Open", profile: "Health Retail", multiWatch: "No", worked: 1, parametersWorked: 1, riskLevel: "Medium", riskScore: 58 },
+    status: "Active",
+    riskProfile: { watch: false, profile: "Health Retail", multiWatch: "No" },
     account: { firstBatchAmount: 640, firstBatchDate: "05/11/2026", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5499", phone: "(720) 555-0176", address: "1900 Wazee St, Denver, CO 80202", url: "lumenwellness.co", reserveIndicator: "No" },
   },
   "492002120931": {
     // Boarded 28 days ago: little history yet.
-    riskProfile: { watch: true, status: "New", profile: "No-Profile", multiWatch: "No", worked: 0, parametersWorked: 0, riskLevel: "High", riskScore: 74 },
+    status: "Active",
+    riskProfile: { watch: true, profile: "No-Profile", multiWatch: "No" },
     account: { firstBatchAmount: 4120, firstBatchDate: "10/02/2026", lastBatch: "10/27/2026", sicMcc: "7922", phone: "(305) 555-0102", address: "77 Biscayne Blvd, Miami, FL 33132", url: "coastlinetickets.com", advanceDepositPct: "25%", reserveIndicator: "Yes", reserveTarget: 50000 },
   },
   "492002233417": {
-    riskProfile: { watch: false, status: "In Review", profile: "Home Furnishings", multiWatch: "No", worked: 3, parametersWorked: 4, workedIn30Days: 1, classification: "Standard", multiplier: "1.0", riskLevel: "Medium", riskScore: 55 },
+    status: "Active",
+    riskProfile: { watch: false, workedIn30Days: 1, profile: "Home Furnishings", multiWatch: "No", classification: "Standard", multiplier: "1.0" },
     account: { firstBatchAmount: 5200, firstBatchDate: "07/26/2021", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5712", owner: "Grace Lindqvist", phone: "(503) 555-0161", address: "2311 Pinecrest Rd, Portland, OR 97205", url: "pinecresthome.com", reserveIndicator: "No" },
   },
   "492002411208": {
-    riskProfile: { watch: true, status: "Open", profile: "Auto Parts", multiWatch: "No", worked: 1, parametersWorked: 2, workedIn30Days: 1, classification: "Elevated", multiplier: "1.25", riskLevel: "High", riskScore: 79 },
+    status: "Active",
+    riskProfile: { watch: true, workedIn30Days: 1, profile: "Auto Parts", multiWatch: "No", classification: "Elevated", multiplier: "1.25" },
     account: { firstBatchAmount: 2210, firstBatchDate: "04/14/2026", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5533", owner: "Tomas Reyes", phone: "(214) 555-0172", address: "910 Elm St, Dallas, TX 75202", reserveIndicator: "No" },
   },
   "492002418734": {
-    riskProfile: { watch: false, status: "Open", profile: "Restaurant", multiWatch: "No", worked: 0, parametersWorked: 0, riskLevel: "Medium", riskScore: 52 },
+    status: "Active",
+    riskProfile: { watch: false, profile: "Restaurant", multiWatch: "No" },
     account: { firstBatchAmount: 415.2, firstBatchDate: "07/03/2026", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5814", owner: "Ana Whitlock", phone: "(206) 555-0188", address: "1420 Pike St, Seattle, WA 98101", url: "copperleafcafe.com", reserveIndicator: "No" },
   },
   "492002420557": {
-    riskProfile: { watch: true, status: "In Review", profile: "Electronics", multiWatch: "ISO", worked: 5, parametersWorked: 7, workedIn30Days: 2, classification: "Elevated", multiplier: "1.5", riskLevel: "High", riskScore: 84 },
+    status: "Active",
+    riskProfile: { watch: true, workedIn30Days: 2, profile: "Electronics", multiWatch: "ISO", classification: "Elevated", multiplier: "1.5" },
     account: { firstBatchAmount: 6800, firstBatchDate: "09/05/2023", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5732", owner: "Wen Li", phone: "(408) 555-0154", address: "2200 Mission College Blvd, Santa Clara, CA 95054", url: "northwindelectronics.com", advanceDepositPct: "10%", reserveIndicator: "Yes", reserveTarget: 40000 },
   },
   "492002431190": {
-    riskProfile: { watch: false, status: "In Review", profile: "Florist", multiWatch: "No", worked: 2, parametersWorked: 2, workedIn30Days: 1, classification: "Standard", multiplier: "1.0", riskLevel: "Medium", riskScore: 63 },
+    status: "Active",
+    riskProfile: { watch: false, workedIn30Days: 1, profile: "Florist", multiWatch: "No", classification: "Standard", multiplier: "1.0" },
     account: { firstBatchAmount: 180, firstBatchDate: "02/16/2022", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "5992", owner: "June Okafor", phone: "(617) 555-0119", address: "45 Charles St, Boston, MA 02114", url: "bluebirdflorist.com", reserveIndicator: "No" },
   },
   "492002309854": {
-    riskProfile: { watch: true, status: "Open", profile: "Travel", multiWatch: "ISO", worked: 2, parametersWorked: 3, workedIn30Days: 2, classification: "Elevated", multiplier: "1.25", riskLevel: "High", riskScore: 77 },
+    status: "Active",
+    riskProfile: { watch: true, workedIn30Days: 2, profile: "Travel", multiWatch: "ISO", classification: "Elevated", multiplier: "1.25" },
     account: { firstBatchAmount: 980, firstBatchDate: "11/06/2025", lastBatch: "10/28/2026", lastStatement: "10/01/2026", sicMcc: "4722", owner: "Marco Bellini", phone: "(212) 555-0139", address: "500 7th Ave, New York, NY 10018", url: "brightlinetravel.com", advanceDepositPct: "20%", reserveIndicator: "Yes", reserveTarget: 30000 },
   },
 }

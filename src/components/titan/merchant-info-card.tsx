@@ -6,7 +6,7 @@ import { Badge, Card, CardContent, CardHeader, CardTitle, Tabs, TabsContent, Tab
 import { money } from "aperia-ds5/format"
 import { DetailRow, DetailSection } from "@/components/recipes/detail-section"
 import { MERCHANT_INFO, type Merchant } from "@/lib/data"
-import { VwLogo } from "./vw-logo"
+import { MEANING_BADGE } from "./badges"
 
 /** A missing value: a muted em dash. */
 const Empty = () => <span className="text-muted-foreground">—</span>
@@ -15,9 +15,8 @@ const Empty = () => <span className="text-muted-foreground">—</span>
 const show = (v: React.ReactNode) => (v === undefined || v === null || v === "" ? <Empty /> : v)
 
 /**
- * Facts about the merchant, beside the MC Score: its Risk Profile and its Account Details, as VisionWeb's Risk Report
- * shows them, read only. Only VisionWeb's own score carries its mark; the account facts are the merchant's. Rows are aperia-ds5's
- * detail-section recipe.
+ * Facts about the merchant, beside the MC Score: its Risk Profile and its Account Details, read only. Rows are
+ * aperia-ds5's detail-section recipe.
  */
 export function MerchantInfoCard({ merchant }: { merchant: Merchant }) {
   const info = MERCHANT_INFO[merchant.mid]
@@ -37,30 +36,23 @@ export function MerchantInfoCard({ merchant }: { merchant: Merchant }) {
           </TabsList>
           <TabsContent value="profile">
             <DetailSection>
-              {/* VisionWeb's own score, with its mark, as the MC Score shows Mastercard's. */}
-              <DetailRow label="VW Risk Score" wide>
-                <span className="inline-flex items-center gap-1.5 align-top">
-                  <VwLogo />
-                  <span className="tabular-nums">{r.riskScore}</span>
-                </span>
-                <span className="text-muted-foreground"> /100</span>
-              </DetailRow>
-              <DetailRow label="Risk Level">{r.riskLevel}</DetailRow>
-              <DetailRow label="Status">
-                <Badge variant="secondary">{r.status}</Badge>
-              </DetailRow>
               <DetailRow label="Watch">{r.watch ? "Yes" : "No"}</DetailRow>
               <DetailRow label="Multi-Watch">{r.multiWatch}</DetailRow>
               <DetailRow label="Profile">{r.profile}</DetailRow>
               <DetailRow label="Classification">{show(r.classification)}</DetailRow>
               <DetailRow label="Multiplier">{show(r.multiplier)}</DetailRow>
-              <DetailRow label="# Worked">{r.worked}</DetailRow>
-              <DetailRow label="# Parameters Worked">{r.parametersWorked}</DetailRow>
-              <DetailRow label="Worked in 30 Days">{show(r.workedIn30Days)}</DetailRow>
+              {/* How many times the merchant was worked in the last 30 days: a row of its own, so its label shows in full. */}
+              <DetailRow label="Times Worked (Last 30 Days)" wide>{show(r.workedIn30Days)}</DetailRow>
             </DetailSection>
           </TabsContent>
           <TabsContent value="account">
             <DetailSection>
+              {/* Active is grey, so only Inactive draws the eye. */}
+              <DetailRow label="Merchant Status" wide>
+                <Badge variant="secondary" className={info.status === "Inactive" ? MEANING_BADGE.progress : undefined}>
+                  {info.status}
+                </Badge>
+              </DetailRow>
               {/* The MCC with its category, which the page header leaves out to stay short. "MCC", as the header and the
                   tables name it (VisionWeb's Risk Report says SIC/MCC). */}
               <DetailRow label="MCC" wide>{`${a.sicMcc} ${merchant.mccDescription}`}</DetailRow>
@@ -73,11 +65,8 @@ export function MerchantInfoCard({ merchant }: { merchant: Merchant }) {
               <DetailRow label="First Batch Amount">
                 {a.firstBatchAmount === undefined ? <Empty /> : money(a.firstBatchAmount)}
               </DetailRow>
-              <DetailRow label="Last Batch">{show(a.lastBatch)}</DetailRow>
-              <DetailRow label="Last Statement">{show(a.lastStatement)}</DetailRow>
-              <DetailRow label="Adv. Deposit %">{show(a.advanceDepositPct)}</DetailRow>
-              <DetailRow label="Reserve Indicator">{show(a.reserveIndicator)}</DetailRow>
-              <DetailRow label="Reserve Target">{a.reserveTarget === undefined ? <Empty /> : money(a.reserveTarget)}</DetailRow>
+              {/* Last Batch, Last Statement, Adv. Deposit %, Reserve Indicator and Reserve Target are left out for MVP; First
+                  Batch stays until its data is confirmed. */}
             </DetailSection>
           </TabsContent>
         </Tabs>
