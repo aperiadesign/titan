@@ -6,13 +6,14 @@ import { ExternalLink, Inbox, X } from "lucide-react"
 
 import { AppPaneContent, Button, PageHeader, ReasonTooltip, RecordLink, toast, useSheet } from "aperia-ds5"
 import { Field, FieldError } from "aperia-ds5"
-import { Card, CardContent, CardHeader, CardTitle, ItemGroup } from "aperia-ds5"
+import { Card, CardContent, CardHeader, CardTitle } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { formatDate } from "aperia-ds5/format"
 import { DetailRow, DetailSection } from "@/components/recipes/detail-section"
 import { CaseCommentList, CaseSheet, CaseStatusBadge, CommentCount, NONE } from "./merchant-cases"
 import { ActivityItem } from "./merchant-notes"
+import { AuthorList } from "./author-item"
 import { PaneWindow } from "./pane-window"
 import { useCasePane } from "./case-pane-address"
 import { merchantHref, queueOfPath } from "@/lib/routes"
@@ -302,12 +303,8 @@ export function CaseActivityLogCard({ mid, c }: { mid: string; c: RiskCase }) {
       <CardHeader>
         <CardTitle>Activity Log</CardTitle>
       </CardHeader>
-      {/* A timeline, as the merchant's Activity Log: 16px between entries, the line under each picture joining them. */}
-      <ItemGroup className="gap-4">
-        {log.map((a, i) => (
-          <ActivityItem key={a.id} entry={a} last={i === log.length - 1} />
-        ))}
-      </ItemGroup>
+      {/* As the merchant's Activity Log: a divider between entries. */}
+      <AuthorList items={log} render={(a) => <ActivityItem entry={a} />} />
     </Card>
   )
 }
