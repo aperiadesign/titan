@@ -108,7 +108,10 @@ export function McScoreCard({ merchant }: { merchant: Merchant }) {
         </CardTitle>
         <CardDescription>Updated {lastAlertedFor(merchant.mid)}</CardDescription>
         <CardAction>
-          <ToggleGroup type="single" value={mode} onValueChange={(v) => setMode(v as "chart" | "grid")} required aria-label="Show as">
+          {/* Chart or Grid lays out the whole card's body, so it sits at the end of the card's title row, the row that heads
+              it. Alone there, with no other control beside it, it is outlined and joined, one control of one choice
+              (ds5 Toggle Group: outline for a group that stands alone, spacing 0 for one choice; owner, 2026-12-07). */}
+          <ToggleGroup variant="outline" spacing={0} type="single" value={mode} onValueChange={(v) => setMode(v as "chart" | "grid")} required aria-label="Show as">
             <ToggleGroupItem value="chart">
               <ChartLine /> Chart
             </ToggleGroupItem>

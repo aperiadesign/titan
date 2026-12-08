@@ -1,13 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { Ellipsis, Inbox, Pencil, Settings, Trash2 } from "lucide-react"
+import { Ellipsis, Inbox, Pencil, Trash2 } from "lucide-react"
 
-import { Avatar, AvatarFallback, Badge, Button, Field, FieldError, Separator, Textarea, toast } from "aperia-ds5"
-import { Item, ItemActions, ItemContent, ItemDescription, ItemFooter, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "aperia-ds5"
-import { initials } from "aperia-ds5/format"
-import { cn } from "@/lib/utils"
-import { avatarColors } from "@/lib/avatar-colors"
+import { Button, Field, FieldError, Textarea, toast } from "aperia-ds5"
+import { ItemTitle } from "aperia-ds5"
 import { Card, CardContent, CardHeader, CardTitle, Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
@@ -15,9 +12,10 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { CURRENT_USER, getQueue, type Activity, type Note } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { QueueSourceLogo } from "./vw-logo"
+import { AuthorItem, AuthorList } from "./author-item"
 
-/** One note, as a library Item: the author's picture, name and when, its actions at the end, and the note itself across
- *  the item's full width with where it was written (Aperia Risk or VisionWeb). */
+/** One note, an AuthorItem: the author's picture, name and when, its More Actions at the row's end, and under them the
+ *  note with where it was written (Aperia Risk or VisionWeb). */
 function NoteItem({ mid, note }: { mid: string; note: Note }) {
   const { updateNote, deleteNote } = useTitan()
   const [editing, setEditing] = React.useState(false)
@@ -25,20 +23,13 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
   const editable = note.author === CURRENT_USER.name && note.source === "Titan"
 
   return (
-    // The avatar centres on the name and time (the Item would pin it to the top), and the note sits close under them.
-    <Item className="flex-wrap gap-y-2">
-      <ItemMedia className="self-center">
-        <Avatar colors={avatarColors(note.author)} label={note.author}>
-          <AvatarFallback>{initials(note.author)}</AvatarFallback>
-        </Avatar>
-      </ItemMedia>
-      <ItemContent className="gap-0">
-        <ItemTitle>{note.author}</ItemTitle>
-        <ItemDescription>{note.dateTime}</ItemDescription>
-      </ItemContent>
-      {editable && !editing && (
-        <ItemActions className="self-center">
-          {/* One More Actions menu, so the name and time keep the column's width. */}
+    <AuthorItem
+      author={note.author}
+      title={<ItemTitle>{note.author}</ItemTitle>}
+      time={note.dateTime}
+      source={note.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}
+      actions={editable && !editing && (
+          // One More Actions menu, so the name and time keep the column's width.
           <DropdownMenu>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -65,9 +56,8 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
-        </ItemActions>
       )}
-      <ItemFooter className="basis-full">
+    >
         {editing ? (
           <div className="flex w-full flex-col gap-2">
             <Textarea value={draft} onChange={(e) => setDraft(e.target.value)} aria-label="Edit note" />
@@ -97,9 +87,8 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
           </div>
         ) : (
           <div className="flex min-w-0 flex-col items-start gap-1">
-            {/* The note first; under it, where it was written: its queue and the status change it went with (Mark
-                Work), then its system. */}
-            <p className="mb-1 text-sm break-words">{note.body}</p>
+            {/* The note; under it, what it went with: its queue and the status change (Mark Work). */}
+            <p className="text-sm break-words">{note.body}</p>
             {note.queueId && (
               <span className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs">
                 <QueueSourceLogo queue={getQueue(note.queueId)} size="small" />
@@ -107,90 +96,53 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
               </span>
             )}
             {note.change && <span className="text-muted-foreground text-xs">{note.change}</span>}
-            <Badge variant="secondary" className="mt-1">{note.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}</Badge>
           </div>
         )}
-      </ItemFooter>
-    </Item>
+    </AuthorItem>
   )
 }
 
-/** One line of the Activity Log, as a timeline: "[Someone or System] did something.", the name in medium and the rest
- *  regular, then when, and the queue that alerted, the dispositions set or a deleted note, in full. A person shows their
- *  picture; System, a gear. Under it a line runs to the entry's bottom edge (no bottom padding, so it reaches it), toward
- *  the next entry; the last has none. */
-export function ActivityItem({ entry, last }: { entry: Activity; last: boolean }) {
+/** One line of the Activity Log, an AuthorItem as a timeline: "[Someone or System] did something.", the name in medium
+ *  and the rest regular, then when, and the queue that alerted, the dispositions set or a deleted note, in full. */
+export function ActivityItem({ entry }: { entry: Activity }) {
   const queue = entry.queueId ? getQueue(entry.queueId) : undefined
   return (
-    <Item className={cn(!last && "pb-0")}>
-      {/* The picture's column stretches the entry's height, so the line under it can fill it. */}
-      <ItemMedia className="flex-col justify-start gap-2 group-has-data-[slot=item-description]/item:self-stretch">
-        {entry.actor ? (
-          // The same size as a note's avatar, ds5's default (scripts/author-avatar.test.mjs).
-          <Avatar colors={avatarColors(entry.actor)} label={entry.actor}>
-            <AvatarFallback>{initials(entry.actor)}</AvatarFallback>
-          </Avatar>
-        ) : (
-          // The gear in a muted circle the avatar's size, so every line's title starts on one edge.
-          <span className="bg-muted text-muted-foreground flex size-8 items-center justify-center rounded-full">
-            <Settings className="size-4" />
+    <AuthorItem
+      author={entry.actor}
+      title={
+        // A sentence that wraps, not a one-line title: all of it in one span, as ItemTitle keeps loose text to one line
+        // that ends in "…" (endWithEllipsis), which broke the line inside the actor's name. Raised with aperia-ds5.
+        <ItemTitle className="block font-normal">
+          <span>
+            <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
+            {/* A status change's "from" and "to" step back, so the two statuses read first. */}
+            {entry.change ? (
+              <>
+                {" "}
+                <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
+                <span className="text-muted-foreground">to</span> {entry.change.to}.
+              </>
+            ) : null}
           </span>
-        )}
-        {/* The ds Separator stretches itself; centred, it runs under the picture's middle. It reaches on past the entry,
-            through the list's 16px gap and the next entry's 12px above its picture (10px padding and the picture's 2px
-            drop), to stop 8px above the next picture, as it starts 8px below this one: 16 + 12 − 8 = 20. */}
-        {!last && <Separator orientation="vertical" className="-mb-[20px] min-h-0 flex-1 data-vertical:self-center" />}
-      </ItemMedia>
-      <ItemContent>
-        {/* The sentence and its time sit close, as a note's name and time do; what follows keeps ItemContent's gap. */}
-        <div className="flex flex-col">
-          {/* A sentence that wraps, not a one-line title: all of it in one span, as ItemTitle keeps loose text to one
-              line that ends in "…" (endWithEllipsis), which broke the line inside the actor's name. Raised with
-              aperia-ds5. */}
-          <ItemTitle className="block font-normal">
-            <span>
-              <span className="font-medium">{entry.actor ?? "System"}</span> {entry.action}
-              {/* A status change's "from" and "to" step back, so the two statuses read first. */}
-              {entry.change ? (
-                <>
-                  {" "}
-                  <span className="text-muted-foreground">from</span> {entry.change.from}{" "}
-                  <span className="text-muted-foreground">to</span> {entry.change.to}.
-                </>
-              ) : null}
-            </span>
-          </ItemTitle>
-          <ItemDescription>{entry.dateTime}</ItemDescription>
-        </div>
+        </ItemTitle>
+      }
+      time={entry.dateTime}
+      // Where a person did it; System's alerts say where on their queue's line.
+      source={entry.source && (entry.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk")}
+    >
+      {(queue || entry.detail) && (
+      <div className="flex min-w-0 flex-col items-start gap-1">
+        {/* What was done, in full, as a note's text; then the queue that alerted, as context. */}
+        {entry.detail && <p className="text-sm break-words">{entry.detail}</p>}
         {queue && (
           <span className="text-muted-foreground inline-flex max-w-full min-w-0 items-center gap-1.5 text-xs">
             <QueueSourceLogo queue={queue} size="small" />
             <span className="truncate">{queue.name}</span>
           </span>
         )}
-        {entry.detail && <span className="text-muted-foreground text-xs break-words">{entry.detail}</span>}
-        {/* Where a person did it, as on a note; System's alerts show their queue's logo instead. */}
-        {entry.source && (
-          <Badge variant="secondary">
-            {entry.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}
-          </Badge>
-        )}
-      </ItemContent>
-    </Item>
-  )
-}
-
-/** A list of items straight in the card, so they run to its edges with their text on the card's line. */
-function ItemList<T extends { id: string }>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {
-  return (
-    <ItemGroup>
-      {items.map((item, i) => (
-        <React.Fragment key={item.id}>
-          {i > 0 && <ItemSeparator />}
-          {render(item)}
-        </React.Fragment>
-      ))}
-    </ItemGroup>
+      </div>
+      )}
+    </AuthorItem>
   )
 }
 
@@ -267,14 +219,9 @@ export function MerchantNotes({ mid }: { mid: string }) {
         {tab === "notes" && list.length === 0 && empty("No Notes")}
         {tab === "activity" && log.length === 0 && empty("No Activity")}
       </CardContent>
-      {tab === "notes" && list.length > 0 && <ItemList items={list} render={(n) => <NoteItem mid={mid} note={n} />} />}
+      {tab === "notes" && list.length > 0 && <AuthorList items={list} render={(n) => <NoteItem mid={mid} note={n} />} />}
       {tab === "activity" && log.length > 0 && (
-        // A timeline: 16px between entries and no separators, the line under each picture joining them.
-        <ItemGroup className="gap-4">
-          {log.map((a, i) => (
-            <ActivityItem key={a.id} entry={a} last={i === log.length - 1} />
-          ))}
-        </ItemGroup>
+        <AuthorList items={log} render={(a) => <ActivityItem entry={a} />} />
       )}
     </Card>
   )

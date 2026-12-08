@@ -25,5 +25,5 @@ test("flags it in the files with their own rule list too", async () => {
 })
 
 test("allows the page column and the page header", async () => {
-  assert.deepEqual(await lint('import { AppContent, PageHeader } from "aperia-ds5"\nexport const X = [AppContent, PageHeader]\n'), [])
+  assert.deepEqual(await lint('import { AppPaneContent, PageHeader } from "aperia-ds5"\nexport const X = [AppPaneContent, PageHeader]\n'), [])
 })

@@ -3,7 +3,10 @@
 //
 // It fails when app CSS:
 //   - sets a token aperia-ds5 defines, other than the ones its Color page says the app decides;
-//   - paints a gradient (aperia-ds5 uses flat surfaces).
+//   - paints a gradient (aperia-ds5 uses flat surfaces);
+//   - keeps a temporary override of aperia-ds5 past the version it patches. Each one opens with
+//     "/* TEMP aperia-ds5 <version>:", the version installed when it was written; once aperia-ds5 is updated, it fails
+//     until the override is removed (owner, 2026-12-07: a 0.4.3 override outlived its fix into 0.5.0-beta.1).
 //
 // Run: node scripts/check-css.mjs
 
@@ -53,6 +56,26 @@ export function checkCss(css, file, dsTokens) {
   return problems
 }
 
+/** A temporary override of aperia-ds5 that has outlived the version it patches, or names none. */
+export function checkOverrides(css, file, version) {
+  const problems = []
+  for (const m of css.matchAll(/\/\*\s*TEMP\b([^*]*)/g)) {
+    const named = m[1].match(/^\s+aperia-ds5 (\d+\.\d+\.\d+(?:-[\w.]+)?):/)?.[1]
+    const at = `${file}:${lineOf(css, m.index)}`
+    if (!named)
+      problems.push(
+        `${at}  a TEMP override names no version. Open it with "/* TEMP aperia-ds5 ${version}:", the version it patches, ` +
+          "so it is removed when aperia-ds5 is updated.",
+      )
+    else if (named !== version)
+      problems.push(
+        `${at}  a TEMP override of aperia-ds5 ${named} outlived it: ${version} is installed. Remove the block and check ` +
+          `the screen; only if ${version} still lacks the fix, re-tag it "TEMP aperia-ds5 ${version}:" and raise it on aperia-ds5.`,
+      )
+  }
+  return problems
+}
+
 function appCssFiles(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
     const full = path.join(dir, e.name)
@@ -67,9 +90,12 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     process.exit(1)
   }
   const dsTokens = declaredTokens(fs.readFileSync(BASE_CSS, "utf8"))
-  const problems = appCssFiles(path.join(ROOT, "src")).flatMap((f) =>
-    checkCss(fs.readFileSync(f, "utf8"), path.relative(ROOT, f), dsTokens),
-  )
+  const version = JSON.parse(fs.readFileSync(path.join(ROOT, "node_modules/aperia-ds5/package.json"), "utf8")).version
+  const problems = appCssFiles(path.join(ROOT, "src")).flatMap((f) => {
+    const css = fs.readFileSync(f, "utf8")
+    const file = path.relative(ROOT, f)
+    return [...checkCss(css, file, dsTokens), ...checkOverrides(css, file, version)]
+  })
   if (problems.length) {
     console.error(problems.join("\n"))
     console.error(`\ncheck-css: ${problems.length} problem(s).`)

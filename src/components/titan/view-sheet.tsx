@@ -8,7 +8,7 @@ import { Button } from "aperia-ds5"
 import { Checkbox } from "aperia-ds5"
 import { Input } from "aperia-ds5"
 import { InputGroup, InputGroupAddon, InputGroupInput } from "aperia-ds5"
-import { Field, FieldGroup, FieldLabel, FormSheet, ReasonTooltip, SheetForm, SortableList, SortableRow, moveItem, useSheetForm } from "aperia-ds5"
+import { Field, FieldGroup, FieldLabel, ReasonTooltip, Sheet, SheetContent, SheetForm, SheetHeader, SheetTitle, SortableList, SortableRow, moveItem, useSheetForm } from "aperia-ds5"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -102,7 +102,11 @@ export function ViewSheet({
   }
 
   return (
-    <FormSheet open={open} onOpenChange={onOpenChange} title={mode === "edit" ? "Edit View" : "Create View"}>
+    <Sheet open={open} onOpenChange={onOpenChange}>
+      <SheetContent>
+        <SheetHeader>
+          <SheetTitle>{mode === "edit" ? "Edit View" : "Create View"}</SheetTitle>
+        </SheetHeader>
       <SheetForm
         form={form}
         onSubmit={submit}
@@ -225,6 +229,7 @@ export function ViewSheet({
         </div>
         </FieldGroup>
       </SheetForm>
-    </FormSheet>
+      </SheetContent>
+    </Sheet>
   )
 }

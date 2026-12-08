@@ -11,9 +11,8 @@ import * as React from "react"
 import { Dialog } from "radix-ui"
 import { X } from "lucide-react"
 
-import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription } from "aperia-ds5"
-import { AlertDialogFooter, AlertDialogHeader, AlertDialogTitle, AppPane, Button } from "aperia-ds5"
-import { SheetClose, SheetDescription, SheetHeader, SheetTitle } from "aperia-ds5"
+import { AppPane, Button } from "aperia-ds5"
+import { Sheet, SheetAction, SheetClose, SheetDescription, SheetHeader, SheetTitle } from "aperia-ds5"
 import { cn } from "@/lib/utils"
 
 type Layer = { element: HTMLElement | null; setBusy: (busy: boolean) => void }
@@ -49,19 +48,12 @@ export function PaneWindow({ className, children, onScroll, ...props }: React.Co
   )
 }
 
-/** The form inside reports whether something was typed, so closing asks first, as aperia-ds5's FormSheet does. */
-const ReportDirty = React.createContext<(dirty: boolean) => void>(() => {})
-
-/** Called by the form in a PaneSheet with its `form.dirty`. Outside one, it does nothing. */
-export function useReportDirty(dirty: boolean) {
-  const report = React.use(ReportDirty)
-  React.useEffect(() => report(dirty), [report, dirty])
-}
-
 /**
- * aperia-ds5's FormSheet, inside the pane it opens from: the same header, form and footer, floating 16px in from the
- * pane's edges (edge to edge on a phone), over the pane dimmed. Closing by Cancel, the ×, Escape or the dimmed pane asks
- * first with Unsaved Changes once something was typed. A click in another pane leaves it open, as another window would.
+ * aperia-ds5's sheet, inside the pane it opens from: the same header, form and footer, floating 16px in from the pane's
+ * edges (edge to edge on a phone), over the pane dimmed. Its root is aperia-ds5's Sheet, so a close by Cancel, the ×,
+ * Escape or the dimmed pane runs the checks of the parts inside (useBeforeClose): SheetForm asks with Unsaved Changes
+ * once something was typed. aperia-ds5 0.5's SheetForm needs that root, and crashed in a bare Radix Dialog (owner,
+ * 2026-12-07; scripts/pane-sheet-root.test.mjs). A click in another pane leaves it open, as another window would.
  */
 export function PaneSheet({
   open,
@@ -80,11 +72,6 @@ export function PaneSheet({
   children: React.ReactNode
 }) {
   const layer = React.use(PaneLayer)
-  const dirty = React.useRef(false)
-  const report = React.useCallback((d: boolean) => {
-    dirty.current = d
-  }, [])
-  const [asking, setAsking] = React.useState(false)
   const setBusy = layer?.setBusy
 
   React.useEffect(() => {
@@ -93,26 +80,18 @@ export function PaneSheet({
     return () => setBusy(false)
   }, [open, setBusy])
 
-  function request(next: boolean) {
-    if (next) return onOpenChange(true)
-    if (dirty.current) setAsking(true)
-    else onOpenChange(false)
-  }
-
   // Until the pane's layer is on the page there is nowhere to open: never fall back to the page's body.
   if (!layer?.element) return null
   return (
-    <>
-      <Dialog.Root open={open} onOpenChange={request} modal={false}>
+    <Sheet open={open} onOpenChange={onOpenChange} modal={false}>
         {/* Rendered in the pane's layer, not the page's body: the pane is its window. */}
         <Dialog.Portal container={layer.element}>
           {open && (
-            // The pane dimmed under the sheet; a click on it closes the sheet, as on a window's sheet.
-            <div
-              aria-hidden
-              className="absolute inset-0 z-40 bg-overlay duration-100 animate-in fade-in-0"
-              onClick={() => request(false)}
-            />
+            // The pane dimmed under the sheet; a click on it closes the sheet, as on a window's sheet, through the
+            // sheet's checks.
+            <SheetClose asChild>
+              <div aria-hidden className="absolute inset-0 z-40 bg-overlay duration-100 animate-in fade-in-0" />
+            </SheetClose>
           )}
           <Dialog.Content
             data-slot="sheet-content"
@@ -139,46 +118,20 @@ export function PaneSheet({
               ;(field ?? content).focus({ preventScroll: true })
             }}
           >
-            {actions ? (
-              // The title keeps its line and ends in "…"; the actions sit after it, before the ×, without growing the header.
-              <SheetHeader className="flex-row items-center gap-2 pr-12">
-                <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-                  <SheetTitle className="pr-0">{title}</SheetTitle>
-                  {description !== undefined && <SheetDescription>{description}</SheetDescription>}
-                </div>
-                <div className="-my-1.5 flex shrink-0 items-center gap-2">{actions}</div>
-              </SheetHeader>
-            ) : (
-              <SheetHeader>
-                <SheetTitle>{title}</SheetTitle>
-                {description !== undefined && <SheetDescription>{description}</SheetDescription>}
-              </SheetHeader>
-            )}
+            {/* A view action, such as Open in Split View, is aperia-ds5's SheetAction: on the title's line, before the ×. */}
+            <SheetHeader>
+              <SheetTitle>{title}</SheetTitle>
+              {description !== undefined && <SheetDescription>{description}</SheetDescription>}
+              {actions && <SheetAction>{actions}</SheetAction>}
+            </SheetHeader>
             <SheetClose asChild>
-              <Button variant="ghost" size="icon-sm" className="absolute top-3.5 right-3" aria-label="Close">
+              <Button variant="ghost" size="icon-sm" className="absolute top-3.5 right-3 pointer-coarse:top-2.5" aria-label="Close">
                 <X />
               </Button>
             </SheetClose>
-            <ReportDirty value={report}>{children}</ReportDirty>
+            {children}
           </Dialog.Content>
         </Dialog.Portal>
-      </Dialog.Root>
-      {/* Unsaved Changes, worded as aperia-ds5's FormSheet asks. It still covers the whole window: aperia-ds5's
-          AlertDialog cannot open in a pane yet. */}
-      <AlertDialog open={asking} onOpenChange={setAsking}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Unsaved Changes</AlertDialogTitle>
-            <AlertDialogDescription>You have unsaved changes. Do you want to discard your changes?</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Continue Editing</AlertDialogCancel>
-            <AlertDialogAction variant="destructive" onClick={() => onOpenChange(false)}>
-              Discard Changes
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-    </>
+    </Sheet>
   )
 }

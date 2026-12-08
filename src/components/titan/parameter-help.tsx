@@ -15,9 +15,8 @@ export const definitionOf = (code: string) => MC_DEFINITIONS[code as ParamCode] 
 export const nameOf = (code: string) => PARAMETERS[code as ParamCode]?.name ?? VW_PARAMETERS[code]?.name
 
 /**
- * How Titan shows a parameter, everywhere: its code, then a help mark whose tooltip holds its name and definition. The
- * name never sits in the row, so a long one never crowds it, and a parameter reads the same in every list (the
- * Parameters popup, DQ Details, Queue Assignment).
+ * How Titan shows a parameter, everywhere: its code, then a help mark whose tooltip holds its name and definition, so a
+ * long name never crowds the row (owner, 2026-12-08; scripts/parameter-name.test.mjs).
  */
 export function ParameterCode({ code, className }: { code: string; className?: string }) {
   return (

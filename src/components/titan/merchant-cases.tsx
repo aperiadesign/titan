@@ -10,7 +10,8 @@ import { SheetForm, useSheet, useSheetForm } from "aperia-ds5"
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldLegend, FieldSet } from "aperia-ds5"
 import { Input, DatePicker, InputGroupAddon } from "aperia-ds5"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "aperia-ds5"
-import { Item, ItemContent, ItemDescription, ItemGroup, ItemMedia, ItemSeparator, ItemTitle } from "aperia-ds5"
+import { ItemTitle } from "aperia-ds5"
+import { AuthorItem, AuthorList } from "./author-item"
 import {
   Combobox,
   ComboboxChip,
@@ -42,7 +43,7 @@ import { PersonName } from "./person"
 import { CASE_BADGE } from "./badges"
 import { OpenInVisionWeb, actionsColumn } from "./links"
 import { RichTextEditor, RichTextView, recordRichTextUsage } from "./rich-text"
-import { PaneSheet, useReportDirty } from "./pane-window"
+import { PaneSheet } from "./pane-window"
 import { CaseRecordSheet } from "./case-sheet"
 import { avatarColors } from "@/lib/avatar-colors"
 import { CURRENT_USER } from "@/lib/data"
@@ -245,8 +246,6 @@ export function CaseForm({
   const { openCase, updateCase } = useTitan()
   const form = useSheetForm<CaseDraft>(() => (record ? draftOf(record) : newCaseDraft(CURRENT_USER.name)))
   const { draft, set, errors } = form
-  // Unsaved Changes asks before the pane's sheet closes, once something was typed.
-  useReportDirty(!readOnly && form.dirty)
   // The comment's length in the words users see, from the editor: its HTML is longer.
   const [commentLength, setCommentLength] = React.useState(0)
 
@@ -409,25 +408,15 @@ function FormSection({ title, children }: { title?: string; children: React.Reac
  * comment adds to them, as in VisionWeb. */
 export function CaseCommentList({ comments }: { comments: RiskCase["comments"] }) {
   return (
-    <ItemGroup>
-      {[...comments].reverse().map((m, i) => (
-        <React.Fragment key={m.id}>
-          {i > 0 && <ItemSeparator />}
-          <Item className="flex-wrap gap-y-2">
-            <ItemMedia className="self-center">
-              <Avatar colors={avatarColors(m.author)} label={m.author}>
-                <AvatarFallback>{initials(m.author)}</AvatarFallback>
-              </Avatar>
-            </ItemMedia>
-            <ItemContent className="gap-0">
-              <ItemTitle>{m.author}</ItemTitle>
-              <ItemDescription>{m.dateTime}</ItemDescription>
-            </ItemContent>
-            <RichTextView html={m.body} className="basis-full" />
-          </Item>
-        </React.Fragment>
-      ))}
-    </ItemGroup>
+    <AuthorList
+      items={[...comments].reverse()}
+      render={(m) => (
+        // No actions yet: a comment never changes once added, as in VisionWeb.
+        <AuthorItem author={m.author} title={<ItemTitle>{m.author}</ItemTitle>} time={m.dateTime}>
+          <RichTextView html={m.body} />
+        </AuthorItem>
+      )}
+    />
   )
 }
 
