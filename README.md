@@ -1,5 +1,8 @@
 # Titan Foresight
 
+- **Production:** [titan-foresight.vercel.app](https://titan-foresight.vercel.app) (the `main` branch)
+- **Review:** [titan-foresight-embed.vercel.app](https://titan-foresight-embed.vercel.app) (the `embed` branch, checked before it goes to production)
+
 Foresight (powered by Titan) — Mastercard detection-queue triage, built from the **Titan** section of the
 [Titan Foresight (Mastercard) Figma prototype](https://www.figma.com/design/xGMGiOYpYYiehaXZIIHtwn/Titan-Foresight--Mastercard-?node-id=3096-84014).
 
