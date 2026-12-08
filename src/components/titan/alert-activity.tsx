@@ -207,31 +207,30 @@ export function ViolatedParameters({ merchant }: { merchant: Merchant }) {
       }
     return [...byCode.values()]
   }, [merchant])
-  // The parameter, whose name runs long, takes half the width; each date, one fixed length ("10/28/2026 06:12 PM"), a
-  // quarter. Hugging the dates pushed them to the far right (owner, 2026-12-07; scripts/parameter-name.test.mjs).
+  // The three columns fill the width equally, a third each (owner, 2026-12-08; scripts/parameter-name.test.mjs).
   const columns = React.useMemo<ColumnDef<DataTableFeatures, ViolatedParameter>[]>(
     () => [
       {
         id: "parameter",
         accessorFn: (p) => `${p.code} ${p.name}`,
         header: "Parameter",
-        meta: { cellClassName: "w-1/2" },
-        // Its code and name, as the requirement asks, with the help mark for its definition.
-        cell: ({ row: { original: p } }) => <ParameterCode code={p.code} named />,
+        meta: { cellClassName: "w-1/3" },
+        // The parameter pattern: its code, then the help mark whose tooltip holds its name and definition.
+        cell: ({ row: { original: p } }) => <ParameterCode code={p.code} />,
       },
       {
         id: "first",
         accessorFn: (p) => p.first,
         sortFn: (x, y) => at(x.original.first) - at(y.original.first),
         header: "Alert Date",
-        meta: { cellClassName: "w-1/4 whitespace-nowrap tabular-nums" },
+        meta: { cellClassName: "w-1/3 whitespace-nowrap tabular-nums" },
       },
       {
         id: "latest",
         accessorFn: (p) => p.latest,
         sortFn: (x, y) => at(x.original.latest) - at(y.original.latest),
         header: "History Date",
-        meta: { cellClassName: "w-1/4 whitespace-nowrap tabular-nums" },
+        meta: { cellClassName: "w-1/3 whitespace-nowrap tabular-nums" },
       },
     ],
     []
