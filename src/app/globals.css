@@ -13,11 +13,6 @@
   [data-mobile="true"] [data-slot="sidebar-header"] { min-height: 56px; padding-block: 8px; }
 }
 
-/* TEMP aperia-ds5 0.5.0-beta.1: trial of Sort (and the app's own control) on the left with the search and Filter, so the right end
-   holds only the list's actions. In the written order, so Tab follows what shows. Wide row only; a phone is unchanged. */
-[data-slot="list-toolbar"] > [data-slot="list-toolbar-end"] { display: contents; }
-[data-slot="list-toolbar"] > [data-slot="list-toolbar-end"] > [data-slot="list-toolbar-actions"] { margin-left: auto; }
-
 /* TEMP aperia-ds5 0.5.0-beta.1: preview of fix/tabs-scroll, a row of tabs wider than its container fills it and
    scrolls sideways inside it, with no scrollbar. */
 [data-slot="tabs-list"][data-orientation="horizontal"] {
