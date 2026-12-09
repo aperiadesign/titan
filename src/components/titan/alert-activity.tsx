@@ -3,7 +3,7 @@
 import * as React from "react"
 import { Inbox } from "lucide-react"
 
-import { Badge, CardContent } from "aperia-ds5"
+import { CardContent } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "aperia-ds5"
 import type { FilterField } from "aperia-ds5/list"
@@ -33,7 +33,7 @@ import {
 } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { cn } from "@/lib/utils"
-import { STATUS_BADGE, STATUS_LABEL, StatusIcon } from "./badges"
+import { STATUS_LABEL } from "./badges"
 import { DqDetailsLink, OpenInVisionWeb, QueueLink, actionsColumn } from "./links"
 import { WorkStatusBadge } from "./work-actions"
 import { Dispositions } from "./alert-grid"
@@ -195,7 +195,7 @@ export function ViolatedParameters({ merchant }: { merchant: Merchant }) {
     const today = new Set(allAlertsForMerchant(merchant.mid).flatMap((a) => a.vwViolated ?? a.violated))
     const byCode = new Map<string, ViolatedParameter>()
     // Only the dates are read, so any status will do.
-    for (const r of merchantAlertHistoryFor(merchant, () => "unworked"))
+    for (const r of merchantAlertHistoryFor(merchant, () => ({ status: "unworked" })))
       for (const code of r.params) {
         if (!today.has(code)) continue
         const seen = byCode.get(code)
@@ -322,7 +322,7 @@ export function AlertHistory({ merchant, range }: { merchant: Merchant; range: R
   // Built once per merchant and statuses, so the rows keep their identity between renders.
   const all = React.useMemo(() => {
     const alerts = alertsForMerchant(merchant.mid)
-    return merchantAlertHistoryFor(merchant, (queueId) => statuses[alerts.find((a) => a.queueId === queueId)!.id].status)
+    return merchantAlertHistoryFor(merchant, (queueId) => statuses[alerts.find((a) => a.queueId === queueId)!.id])
   }, [merchant, statuses])
   const inRange = React.useMemo(() => all.filter((r) => r.daysAgo <= Number(range)), [all, range])
   // The actions column only when a row in the range has an action, so it does not come and go as users page.
@@ -354,12 +354,8 @@ export function AlertHistory({ merchant, range }: { merchant: Merchant; range: R
         sortFn: (x, y) => statusRank(x.original.status) - statusRank(y.original.status),
         header: "Work Status",
         meta: { cellClassName: "min-w-[130px]" },
-        cell: ({ row }) => (
-          <Badge className={STATUS_BADGE[row.original.status]}>
-            <StatusIcon status={row.original.status} />
-            {STATUS_LABEL[row.original.status]}
-          </Badge>
-        ),
+        // Work Status as everywhere: WIP held by you has no icon, held by someone else a lock with who holds it.
+        cell: ({ row: { original: r } }) => <WorkStatusBadge work={{ status: r.status, assignee: r.assignee }} />,
       },
       ...(hasActions ? [actionsColumn<HistoryRow>((r) => (isVisionWeb(r) ? <OpenInVisionWeb queueId={r.queueId} /> : null))] : []),
     ],

@@ -1,4 +1,4 @@
-import { Check, Loader } from "lucide-react"
+import { Check } from "lucide-react"
 
 import { Badge } from "aperia-ds5"
 import { cn } from "@/lib/utils"
@@ -46,8 +46,9 @@ export function McBandBadge({ score, className }: { score: number; className?: s
 
 export const STATUS_LABEL: Record<WorkStatus, string> = { unworked: "Unworked", wip: "WIP", worked: "Worked" }
 
+/** A work status's icon: Worked's check. WIP has none of its own: its badge shows a lock only when someone else holds it
+ *  (WorkStatusBadge), so a lock stands out. */
 export function StatusIcon({ status, className }: { status: WorkStatus; className?: string }) {
-  if (status === "wip") return <Loader className={className} />
   if (status === "worked") return <Check className={className} />
   return null
 }
