@@ -219,9 +219,12 @@ export function MerchantNotes({ mid }: { mid: string }) {
         {tab === "notes" && list.length === 0 && empty("No Notes")}
         {tab === "activity" && log.length === 0 && empty("No Activity")}
       </CardContent>
-      {tab === "notes" && list.length > 0 && <AuthorList items={list} render={(n) => <NoteItem mid={mid} note={n} />} />}
+      {/* 16px under the last entry, so it does not sit on the card's edge (owner, 2026-12-09; set in Figma 2026-12-08). */}
+      {tab === "notes" && list.length > 0 && (
+        <AuthorList className="pb-4" items={list} render={(n) => <NoteItem mid={mid} note={n} />} />
+      )}
       {tab === "activity" && log.length > 0 && (
-        <AuthorList items={log} render={(a) => <ActivityItem entry={a} />} />
+        <AuthorList className="pb-4" items={log} render={(a) => <ActivityItem entry={a} />} />
       )}
     </Card>
   )

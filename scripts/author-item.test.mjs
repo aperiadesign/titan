@@ -84,8 +84,11 @@ test("an AuthorItem's body is indented to the title's edge, not boxed", () => {
 // Every list joins its entries' avatars with a line (owner, 2026-12-07: dividers were tried for notes and comments, and
 // the line kept for all three, so both tabs of the merchant's card look alike).
 test("notes, comments and Activity Log entries sit in an AuthorList, a line joining their avatars", () => {
-  assert.match(item, /export function AuthorList[\s\S]*?<ItemGroup className="gap-4">[\s\S]*?<LineContext\.Provider[^>]*value=\{i < items\.length - 1\}/,
+  assert.match(item, /export function AuthorList[\s\S]*?<ItemGroup className=\{cn\("gap-4", className\)\}>[\s\S]*?<LineContext\.Provider[^>]*value=\{i < items\.length - 1\}/,
     `Build AuthorList in ${RECIPE} as an ItemGroup with 16px between entries, each but the last drawing its line.`)
+  const notes = read("src/components/titan/merchant-notes.tsx")
+  assert.equal((notes.match(/<AuthorList className="pb-4"/g) ?? []).length, 2,
+    "Give both of the merchant card's AuthorLists (Notes and Activity Log) className=\"pb-4\": 16px under the last entry, as in Figma (owner, 2026-12-09).")
   assert.doesNotMatch(item, /<ItemSeparator\b/, "Put no divider between AuthorList's entries: the line joining their avatars separates them.")
   assert.match(item, /\{line && <Separator orientation="vertical"/, "Draw the line under an AuthorItem's avatar when another entry follows.")
   for (const [file, what] of [

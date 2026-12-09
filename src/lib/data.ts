@@ -803,14 +803,16 @@ export function merchantCyclesFor(merchant: Merchant): MerchantCycleRow[] {
     .sort((a, b) => minutesOf(b.time) - minutesOf(a.time) || order(a.queueId) - order(b.queueId))
 }
 
-export type MerchantAlertHistoryRow = AlertHistoryRow & { queueId: string }
+/** A row of the merchant's whole history: its queue, and who holds its work while it is WIP, so its badge shows whose
+ *  lock it is, as Work Status shows everywhere. */
+export type MerchantAlertHistoryRow = AlertHistoryRow & { queueId: string; assignee?: string }
 
 /**
  * One row per parameter each time it alerted, newest first, each with that alert's own status: the latest alerts
  * show their queue's current status, earlier alerts today keep the status they had, earlier days show how they ended.
  */
-export function merchantAlertHistoryFor(merchant: Merchant, statusFor: (queueId: string) => WorkStatus): MerchantAlertHistoryRow[] {
-  return [...mcAlertHistoryFor(merchant, statusFor), ...vwAlertHistoryFor(merchant)].sort(
+export function merchantAlertHistoryFor(merchant: Merchant, workFor: (queueId: string) => WorkState): MerchantAlertHistoryRow[] {
+  return [...mcAlertHistoryFor(merchant, workFor), ...vwAlertHistoryFor(merchant)].sort(
     (a, b) => a.daysAgo - b.daysAgo || minutesOf(b.dateTime.slice(11)) - minutesOf(a.dateTime.slice(11))
   )
 }
@@ -832,6 +834,7 @@ function vwAlertHistoryFor(merchant: Merchant): MerchantAlertHistoryRow[] {
       kind: a.kind,
       params: [code],
       status: a.vwStatus?.status ?? "unworked",
+      assignee: a.vwStatus?.assignee,
       daysAgo: 0,
     }))
   )
@@ -849,22 +852,24 @@ function vwAlertHistoryFor(merchant: Merchant): MerchantAlertHistoryRow[] {
 }
 
 /** The merchant's Mastercard alerts, as worked here. */
-function mcAlertHistoryFor(merchant: Merchant, statusFor: (queueId: string) => WorkStatus): MerchantAlertHistoryRow[] {
+function mcAlertHistoryFor(merchant: Merchant, workFor: (queueId: string) => WorkState): MerchantAlertHistoryRow[] {
   const alerts = alertsForMerchant(merchant.mid)
   if (!alerts.length) return []
-  const row = (time: string, queueId: string, code: ParamCode, kind: "Alert" | "Re-Alert", status = statusFor(queueId)): MerchantAlertHistoryRow => ({
+  // An alert's own status; the latest alerts carry their queue's current work, with who holds it.
+  const row = (time: string, queueId: string, code: ParamCode, kind: "Alert" | "Re-Alert", work: WorkState = workFor(queueId)): MerchantAlertHistoryRow => ({
     dateTime: `${REPORT_DATE} ${time}`,
     queueId,
     kind,
     params: [code],
-    status,
+    status: work.status,
+    assignee: work.assignee,
     daysAgo: 0,
   })
   const today = [
     ...alerts.flatMap((a) => a.violated.map((code) => row(a.time, a.queueId, code, paramKind(a, code)))),
-    ...EARLIER_TODAY.filter((e) => e.mid === merchant.mid).map((e) => row(e.time, e.queueId, e.code, e.kind, e.status)),
+    ...EARLIER_TODAY.filter((e) => e.mid === merchant.mid).map((e) => row(e.time, e.queueId, e.code, e.kind, { status: e.status })),
   ].sort((a, b) => minutesOf(b.dateTime.slice(11)) - minutesOf(a.dateTime.slice(11)))
-  const past = alertHistoryFor(alerts[0], merchant, statusFor(alerts[0].queueId))
+  const past = alertHistoryFor(alerts[0], merchant, workFor(alerts[0].queueId).status)
     .slice(1)
     .map((r) => ({ ...r, queueId: alerts[0].queueId }))
   return [...today, ...past]
