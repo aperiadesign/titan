@@ -144,7 +144,7 @@ export function AlertStatusGrid({ merchant }: { merchant: Merchant }) {
         id: "alerted",
         accessorFn: (a) => `${REPORT_DATE} ${a.time}`,
         sortFn: (x, y) => minutesOf(x.original.time) - minutesOf(y.original.time),
-        header: "Last Alerted",
+        header: "Last Alert Date",
         meta: { cellClassName: "w-px" },
       },
       { id: "report", accessorFn: () => REPORT_DATE, header: "Report Date", meta: { cellClassName: "w-px" } },
@@ -187,7 +187,7 @@ const at = (text: string) => toDate(text).getTime()
 
 /**
  * The parameters the merchant violated today, Mastercard's and VisionWeb's, one row each, read only: when each first
- * alerted (Alert Date) and when it last did (History Date), from its whole history. No queue, work status or
+ * alerted (Alert Date) and when it last did (Last Alert Date), from its whole history. No queue, work status or
  * disposition: work belongs to the merchant, not to a parameter.
  */
 export function ViolatedParameters({ merchant }: { merchant: Merchant }) {
@@ -229,7 +229,7 @@ export function ViolatedParameters({ merchant }: { merchant: Merchant }) {
         id: "latest",
         accessorFn: (p) => p.latest,
         sortFn: (x, y) => at(x.original.latest) - at(y.original.latest),
-        header: "History Date",
+        header: "Last Alert Date",
         meta: { cellClassName: "w-1/3 whitespace-nowrap tabular-nums" },
       },
     ],
@@ -239,7 +239,7 @@ export function ViolatedParameters({ merchant }: { merchant: Merchant }) {
     () => [
       { id: "parameter", label: "Parameter", type: "text", read: (p) => `${p.code} ${p.name}` },
       { id: "first", label: "Alert Date", type: "day", read: (p) => toDate(p.first) },
-      { id: "latest", label: "History Date", type: "day", read: (p) => toDate(p.latest) },
+      { id: "latest", label: "Last Alert Date", type: "day", read: (p) => toDate(p.latest) },
     ],
     []
   )

@@ -36,7 +36,7 @@ test("Violated Parameters fills the width with three equal columns", () => {
   const body = src.slice(src.indexOf("export function ViolatedParameters"), src.indexOf("export function", src.indexOf("export function ViolatedParameters") + 1))
   assert.match(body, /header: "Parameter",\s*meta: \{ cellClassName: "w-1\/3" \}/,
     'Give the Parameter column cellClassName "w-1/3": the three columns fill the width equally (owner, 2026-12-08).')
-  for (const header of ["Alert Date", "History Date"])
+  for (const header of ["Alert Date", "Last Alert Date"])
     assert.match(body, new RegExp(`header: "${header}",\\s*meta: \\{ cellClassName: "w-1/3 whitespace-nowrap tabular-nums" \\}`),
       `Give the ${header} column cellClassName "w-1/3 whitespace-nowrap tabular-nums": a third each, as the other columns.`)
 })

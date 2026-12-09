@@ -96,9 +96,17 @@ export function AuthorItem({
 /** A list of AuthorItems straight in a card, so they run to its edges: 16px between entries and a line joining their
  *  avatars, the one way notes, comments and Activity Log entries are separated (owner, 2026-12-07: dividers were tried
  *  for notes and comments, and the line kept for all three). */
-export function AuthorList<T extends { id: string }>({ items, render }: { items: T[]; render: (item: T) => React.ReactNode }) {
+export function AuthorList<T extends { id: string }>({
+  items,
+  render,
+  className,
+}: {
+  items: T[]
+  render: (item: T) => React.ReactNode
+  className?: string
+}) {
   return (
-    <ItemGroup className="gap-4">
+    <ItemGroup className={cn("gap-4", className)}>
       {items.map((item, i) => (
         <LineContext.Provider key={item.id} value={i < items.length - 1}>
           {render(item)}

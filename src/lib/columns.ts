@@ -76,7 +76,7 @@ export const COLUMNS: ColumnDef[] = [
   // How many of the merchant's cases are still being worked (Open, On Hold, Reopened): someone is already looking into it.
   { id: "openCases", label: "Open Cases", align: "right", width: 130, minWidth: "min-w-[130px]" },
   { id: "alertRealert", label: "Alert/Re-Alert", width: 150, minWidth: "min-w-[150px]" },
-  { id: "alertTime", label: "Last Alerted", width: 200, minWidth: "min-w-[200px]" },
+  { id: "alertTime", label: "Last Alert Date", width: 200, minWidth: "min-w-[200px]" },
   { id: "avgNetTicket", label: "Avg Net Ticket", code: "A24", align: "right", width: 140, minWidth: "min-w-[140px]" },
   { id: "dbaName", label: "DBA Name", width: 180, minWidth: "min-w-[180px]" },
   { id: "daysSinceBoarding", label: "Days Since Boarding", align: "right", width: 170, minWidth: "min-w-[170px]" },
