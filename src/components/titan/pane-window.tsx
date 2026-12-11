@@ -67,7 +67,7 @@ export function PaneSheet({
   onOpenChange: (open: boolean) => void
   title: React.ReactNode
   description?: React.ReactNode
-  /** Header buttons on the title's line, before its ×, such as Open in Split View. */
+  /** Header buttons on the title's line, before its ×, such as Open Case Page. */
   actions?: React.ReactNode
   children: React.ReactNode
 }) {
@@ -118,7 +118,7 @@ export function PaneSheet({
               ;(field ?? content).focus({ preventScroll: true })
             }}
           >
-            {/* A view action, such as Open in Split View, is aperia-ds5's SheetAction: on the title's line, before the ×. */}
+            {/* A view action, such as Open Case Page, is aperia-ds5's SheetAction: on the title's line, before the ×. */}
             <SheetHeader>
               <SheetTitle>{title}</SheetTitle>
               {description !== undefined && <SheetDescription>{description}</SheetDescription>}

@@ -2,10 +2,12 @@ import {
   BAND_LEVEL,
   PARAMETERS,
   PARAM_ORDER,
+  REPORT_DATE,
   VW_PARAMETERS,
   formatCurrency,
   formatSigned,
   mcBand,
+  transactionsFor,
   vwActualFor,
   type Alert,
   type McBand,
@@ -69,6 +71,18 @@ const covered = (m: Merchant, days: number) => `${Math.min(days, m.daysSinceBoar
 
 /** The days in a setting's period, such as 30 for "Prior 30 Days". */
 const daysIn = (note: string) => Number(note.match(/Prior (\d+) Days/)?.[1] ?? 0)
+
+/**
+ * The merchant's Partial History in a queue: each of the queue's parameters on, whose prior period reaches further back
+ * than the merchant was boarded, with the days it covers. Empty when every period is covered: Partial History is No.
+ */
+export function partialHistory(merchant: Merchant, queueId: string): { code: string; setting: string; covered: number; days: number }[] {
+  return (dqAssignmentFor(queueId)?.parameters ?? [])
+    .filter((p) => p.enabled)
+    .map((p) => ({ code: p.code, setting: p.settings, days: daysIn(p.settingsNote) }))
+    .filter((p) => p.days > merchant.daysSinceBoarding)
+    .map((p) => ({ ...p, covered: merchant.daysSinceBoarding }))
+}
 
 /** The Mastercard parameters a Mastercard queue alerted on for the merchant, with their checks. */
 export function mcDqParameters(merchant: Merchant, alert: Alert): DqParameter[] {
@@ -168,4 +182,67 @@ export function vwDqParameters(alert: Alert): DqParameter[] {
       })
     return { code, name: p?.name ?? code, checks }
   })
+}
+
+/** One line of a grid value's breakdown, as its help mark lists it: "Baseline Period: Prior 30 Days". */
+export interface Breakdown {
+  label: string
+  value: string
+}
+
+/** The queue's period for a parameter, such as "Prior 30 Days", whether or not the parameter is on in that queue. */
+const periodIn = (queueId: string, code: ParamCode, fallback: string) =>
+  dqAssignmentFor(queueId)?.parameters.find((p) => p.code === code)?.settingsNote ?? fallback
+
+/** A period with the days the merchant has of it, as DQ Details reads it. */
+const periodLines = (m: Merchant, label: string, period: string): Breakdown[] => [
+  { label, value: period },
+  { label: "Days Covered", value: covered(m, daysIn(period)) },
+]
+
+/**
+ * What a Mastercard parameter's value in the grid rests on, listed in the help mark beside it (owner, 2026-12-11).
+ * MC Score Δ, MC New High and Net Amount Δ % compare against the queue's own period, so they take the queue. The
+ * figures each value is the difference of are worked back from it, so the lines always add up to the cell.
+ */
+export function scoreDeltaBreakdown(m: Merchant, queueId: string): Breakdown[] {
+  const period = periodIn(queueId, "P#C2", "Prior 30 Days")
+  return [
+    { label: "Trailing 24 Hours Average", value: String(m.mcScore24hAvg) },
+    { label: "Baseline Period Average", value: String(m.mcScore24hAvg - m.scoreDelta) },
+    ...periodLines(m, "Baseline Period", period),
+  ]
+}
+
+export function newHighBreakdown(m: Merchant, queueId: string): Breakdown[] {
+  const period = periodIn(queueId, "P#C7", "Prior 90 Days")
+  return [
+    { label: "Today's Highest Score", value: String(m.mcHighToday) },
+    { label: `${period} Highest Score`, value: String(m.mcHighToday - m.mcNewHigh) },
+    { label: "Days Covered", value: covered(m, daysIn(period)) },
+  ]
+}
+
+export function netAmountDeltaBreakdown(m: Merchant, queueId: string): Breakdown[] {
+  const period = periodIn(queueId, "P#C11", "Prior 30 Days")
+  const average = Math.round((m.netAmount / (1 + m.volumePct / 100)) * 100) / 100
+  return [
+    { label: "Today's Net Amount", value: formatCurrency(m.netAmount) },
+    { label: "Average Daily Net Amount", value: formatCurrency(average) },
+    { label: "Baseline Period", value: period },
+  ]
+}
+
+/**
+ * The transaction behind MC Jump: its amount, type and time. The amount is the one DQ Details tests against P#C5's
+ * threshold (demo: the day's largest sale); its time is the merchant's largest sale on the report date.
+ */
+export function jumpBreakdown(m: Merchant): Breakdown[] {
+  const sales = transactionsFor(m).filter((t) => t.type === "Sale" && t.dateTime.startsWith(REPORT_DATE))
+  const largest = sales.reduce<(typeof sales)[number] | undefined>((top, t) => (!top || t.amount > top.amount ? t : top), undefined)
+  return [
+    { label: "Amount", value: formatCurrency(m.largestTxn) },
+    { label: "Type", value: "Sale" },
+    { label: "Time", value: largest?.dateTime ?? "—" },
+  ]
 }

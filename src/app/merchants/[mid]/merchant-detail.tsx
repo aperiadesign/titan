@@ -1,11 +1,10 @@
 "use client"
 
 import * as React from "react"
-import { CircleHelp, ExternalLink } from "lucide-react"
+import { ExternalLink } from "lucide-react"
 
 import { Avatar, AvatarFallback, Button, PageHeader } from "aperia-ds5"
 import { Card, CardContent, CardHeader, CardTitle } from "aperia-ds5"
-import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { initials } from "aperia-ds5/format"
 import type { FilterField } from "aperia-ds5/list"
 import {
@@ -19,6 +18,7 @@ import {
   type DataTableFeatures,
 } from "aperia-ds5/data-table"
 import { WorkActions, WorkLockBanner, WorkStatusBadge } from "@/components/titan/work-actions"
+import { ReasonPattern, reasonPattern } from "@/components/titan/reason-code"
 import { McScoreCard } from "@/components/titan/mc-score-card"
 import { MerchantInfoCard } from "@/components/titan/merchant-info-card"
 import { MerchantNotes } from "@/components/titan/merchant-notes"
@@ -26,11 +26,7 @@ import { MerchantCases } from "@/components/titan/merchant-cases"
 import { AlertHistory, RangeSelect, ViolatedParameters, type Range } from "@/components/titan/alert-activity"
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { useTitan } from "@/lib/store"
-import { usePathname, useRouter } from "next/navigation"
-import { CasePaneFromAddress } from "@/components/titan/case-pane-address"
-import { PaneClose } from "@/components/titan/case-pane"
-import { caseHref, queueOfPath } from "@/lib/routes"
-import { alertsForMerchant, allAlertsForMerchant, MC_REASON_CODES, getMerchant, transactionsFor, type Merchant } from "@/lib/data"
+import { alertsForMerchant, allAlertsForMerchant, getMerchant, transactionsFor, type Merchant } from "@/lib/data"
 import { Amount } from "@/components/titan/numbers"
 
 
@@ -76,28 +72,6 @@ function AlertStatusCard({ merchant }: { merchant: Merchant }) {
   )
 }
 
-/** Descriptions come from source data; always show them with a capital first letter. */
-const sentenceCase = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
-
-/** An MC reason code, with a help icon that shows the code's description on hover or focus. */
-function ReasonCode({ code }: { code: string }) {
-  return (
-    <span className="inline-flex items-center gap-2">
-      {code}
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <button type="button" className="cursor-pointer rounded-sm" aria-label={`Description of ${code}`}>
-            <CircleHelp className="size-4" />
-          </button>
-        </TooltipTrigger>
-        <TooltipContent side="top" className="max-w-96">
-          {sentenceCase(MC_REASON_CODES[code] ?? "")}
-        </TooltipContent>
-      </Tooltip>
-    </span>
-  )
-}
-
 type Txn = ReturnType<typeof transactionsFor>[number]
 
 const values = <T,>(rows: T[], read: (r: T) => string) =>
@@ -132,7 +106,9 @@ const TXN_COLUMNS: ColumnDef<DataTableFeatures, Txn>[] = [
   { id: "rc", accessorFn: (t) => t.responseCode, header: "Response Code", meta: { align: "right" }, cell: ({ row }) => <span className="tabular-nums">{row.original.responseCode}</span> },
   { id: "file", accessorFn: (t) => t.fileSource, header: "File Source" },
   { id: "score", accessorFn: (t) => t.score, header: "Post-Txn Score", meta: { align: "right" }, cell: ({ row }) => <span className="tabular-nums">{row.original.score}</span> },
-  { id: "reason", accessorFn: (t) => t.reasonCode, header: "MC Reason Code", meta: { align: "right" }, cell: ({ row }) => <ReasonCode code={row.original.reasonCode} /> },
+  // As Alerted Merchants reads it (owner, 2026-12-10): the pattern, then the code opening Mastercard's description. It
+  // sorts and filters by pattern.
+  { id: "reason", accessorFn: (t) => reasonPattern(t.reasonCode), header: "MC Reason Code", meta: { cellClassName: "min-w-[380px]" }, cell: ({ row }) => <ReasonPattern code={row.original.reasonCode} /> },
 ]
 
 /**
@@ -155,7 +131,7 @@ function TransactionHistory({ merchant }: { merchant: Merchant }) {
       { id: "score", label: "Post-Txn Score", type: "number", read: (t) => t.score },
       { id: "rc", label: "Response Code", type: "text", read: (t) => t.responseCode },
       { id: "file", label: "File Source", type: "enum", options: values(all, (t) => t.fileSource), read: (t) => t.fileSource },
-      { id: "reason", label: "MC Reason Code", type: "text", read: (t) => t.reasonCode },
+      { id: "reason", label: "MC Reason Code", type: "enum", options: values(all, (t) => reasonPattern(t.reasonCode)), read: (t) => reasonPattern(t.reasonCode) },
     ],
     [all]
   )
@@ -211,13 +187,7 @@ function TransactionsAndCasesCard({ merchant }: { merchant: Merchant }) {
 
 export function MerchantDetail({ mid }: { mid: string }) {
   const merchant = getMerchant(mid)!
-  const { merchantWork, casePane } = useTitan()
-  const router = useRouter()
-  // The queue the page sits under, when opened from one: the case's own page stays under it too.
-  const queueId = queueOfPath(usePathname())
-  // With a case open beside it, the page is one of two panes and has its own Close, in its PageHeader's menu slot: it leaves the
-  // case on its own page.
-  const paneOpen = casePane?.mid === mid ? casePane : null
+  const { merchantWork } = useTitan()
   // The merchant is worked here when a Mastercard queue alerted on it; a merchant only VisionWeb alerted on is worked
   // in VisionWeb.
   // The merchant's latest alert from each system: its state is where the merchant's work stands now. An alert that came
@@ -231,7 +201,6 @@ export function MerchantDetail({ mid }: { mid: string }) {
 
   return (
     <>
-      <CasePaneFromAddress mid={mid} />
       <PageHeader
         title={merchant.name}
         media={
@@ -263,7 +232,6 @@ export function MerchantDetail({ mid }: { mid: string }) {
             )}
           </>
         }
-        menu={paneOpen && <PaneClose label="Close Merchant" onClick={() => router.push(caseHref(paneOpen.mid, paneOpen.id, queueId))} />}
         properties={[
           // The merchant's work, first among its facts, read at a glance: its Work Status, with a lock while someone holds
           // it. Who holds it is the lock's and the banner's to say, so there is no Assignee.

@@ -29,6 +29,10 @@ import {
   DISPOSITIONS,
   VW_PARAMETERS,
   formatSigned,
+  latestReasonCode,
+  MC_REASON_CODES,
+  FRAUD_PATTERNS,
+  GENUINE_PATTERNS,
   vwActualFor,
   vwAlertsFor,
   type Alert,
@@ -36,6 +40,7 @@ import {
   type Merchant,
   type ParamCode,
   type QueueSource,
+  type WorkState,
   type WorkStatus,
 } from "@/lib/data"
 import { columnById, columnsForScope, lockedColumns, type ColumnDef, type ColumnId, type Row, type ViewScope } from "@/lib/columns"
@@ -45,9 +50,18 @@ import { WorkStatusBadge } from "./work-actions"
 import { CountButton, DqDetailsLink, countOf, reportHref } from "./links"
 import { McLogo } from "./mc-logo"
 import { SourceLogo, VwLogo } from "./vw-logo"
-import { ParameterCode } from "./parameter-help"
+import { HelpMark, ParameterCode } from "./parameter-help"
+import {
+  jumpBreakdown,
+  netAmountDeltaBreakdown,
+  newHighBreakdown,
+  partialHistory,
+  scoreDeltaBreakdown,
+  type Breakdown,
+} from "@/lib/dq-checks"
 import { Amount, Signed } from "./numbers"
 import { PersonName } from "./person"
+import { ReasonPattern } from "./reason-code"
 
 export type StatusTab = "all" | WorkStatus
 
@@ -97,7 +111,7 @@ function mcMeasure(m: Merchant, code: ParamCode): string {
     case "P#C7":
       return formatSigned(m.mcNewHigh, "")
     case "P#C11":
-      return `${formatSigned(m.volumePct, "%")} / ${formatSigned(m.scoreDelta, "")}`
+      return formatSigned(m.volumePct, "%")
   }
 }
 
@@ -117,14 +131,25 @@ const vwItem = (mid: string, code: string): ParamItem => {
 const groupItems = (g: SourceGroup, m: Merchant): ParamItem[] =>
   g.source === "Mastercard" ? (groupParams(g) as ParamCode[]).map((c) => mcItem(m, c)) : groupParams(g).map((c) => vwItem(m.mid, c))
 
-/** One row per merchant, carrying its latest alert and all its alerts, latest first. */
-function byMerchant(rows: Row[]): Row[] {
+/** An MCC as Merchant Information reads it: the code, then its English description. */
+const mccText = (m: Merchant) => `${m.mcc} ${m.mccDescription}`
+
+/**
+ * One row per merchant, carrying its latest alert and all its alerts, latest first, and the merchant's work as its page
+ * shows it: Titan's when a Mastercard queue alerted on it, otherwise its latest VisionWeb alert's.
+ */
+function byMerchant(rows: Row[], merchantWork: (mid: string) => WorkState): Row[] {
   const groups = new Map<string, Row[]>()
   for (const r of rows) groups.set(r.merchant.mid, [...(groups.get(r.merchant.mid) ?? []), r])
   return [...groups.values()].map((g) => {
     const sorted = [...g].sort((x, y) => minutesOf(y.alert.time) - minutesOf(x.alert.time))
-    return { ...sorted[0], alerts: sorted.map((r) => r.alert) }
+    const vwOnly = sorted.every((r) => r.alert.vwStatus)
+    const work = vwOnly ? sorted[0] : merchantWork(sorted[0].merchant.mid)
+    return { ...sorted[0], status: work.status, dispositions: work.dispositions, assignee: work.assignee, alerts: sorted.map((r) => r.alert) }
   })
+    // The list's own order, which Default Order returns to: MC Score, highest first (owner, 2026-12-10). Sort's fields
+    // still start ascending, as aperia-ds5 sets them.
+    .sort((x, y) => y.merchant.mcScore - x.merchant.mcScore)
 }
 
 function sortValue(row: Row, id: ColumnId): string | number {
@@ -187,6 +212,11 @@ function sortValue(row: Row, id: ColumnId): string | number {
       return m.txnCount
     case "openCases":
       return row.openCases
+    case "partialHistory":
+      return partialHistory(m, a.queueId).length ? "Yes" : "No"
+    case "reasonCode":
+      // A–Z by pattern, as the cell reads.
+      return MC_REASON_CODES[latestReasonCode(m)]?.pattern ?? ""
   }
 }
 
@@ -368,6 +398,52 @@ function ParameterList({ sections }: { sections: { source: QueueSource; items: P
   )
 }
 
+/**
+ * Partial History in a queue: No, or Yes with a help mark whose tooltip gives each short period's days covered, as DQ
+ * Details words them ("P#C2 Baseline Period: 28 of 30 days covered").
+ */
+function PartialHistory({ merchant, queueId }: { merchant: Merchant; queueId: string }) {
+  const short = partialHistory(merchant, queueId)
+  if (!short.length) return "No"
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      Yes
+      <HelpMark label={`Partial History, ${merchant.name}`} title="Days Covered">
+        <ul>
+          {short.map((p) => (
+            <li key={p.code}>
+              {p.code} {p.setting}: {p.covered} of {p.days} days covered
+            </li>
+          ))}
+        </ul>
+      </HelpMark>
+    </span>
+  )
+}
+
+/**
+ * A Mastercard parameter's value with what it rests on: a help mark beside it lists the figures, as Partial History's
+ * does, on the value's right (owner, 2026-12-11). A merchant with no prior day has nothing to compare: an em dash, and
+ * no mark.
+ */
+function WithBreakdown({ title, merchant, lines, children }: { title: string; merchant: Merchant; lines: Breakdown[] | null; children: React.ReactNode }) {
+  if (!lines) return <span className="text-muted-foreground">—</span>
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      {children}
+      <HelpMark label={`${title}, ${merchant.name}`} title={title}>
+        <ul>
+          {lines.map((l) => (
+            <li key={l.label}>
+              {l.label}: {l.value}
+            </li>
+          ))}
+        </ul>
+      </HelpMark>
+    </span>
+  )
+}
+
 function Cell({ row, col }: { row: Row; col: ColumnDef }) {
   const { merchant: m, alert: a } = row
   // A merchant opens under the page it is listed on: under the queue on a queue's page, so the sidebar stays on Queues.
@@ -394,7 +470,7 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
     case "parameters":
       return <ParamCount row={row} />
     case "mcc":
-      return m.mcc
+      return mccText(m)
     case "violated":
       // A merchant in several queues: its parameters merged, and DQ Details per queue in the Queue column's "+N".
       if (row.alerts && row.alerts.length > 1)
@@ -419,22 +495,39 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
       )
     case "mcBand":
       return <McBandBadge score={m.mcScore} />
+    case "reasonCode": {
+      return <ReasonPattern code={latestReasonCode(m)} />
+    }
+    case "partialHistory":
+      return <PartialHistory merchant={m} queueId={a.queueId} />
     case "scoreDelta":
-      return <Signed value={m.scoreDelta} />
+      return (
+        <WithBreakdown title={col.header ?? col.label} merchant={m} lines={m.daysSinceBoarding ? scoreDeltaBreakdown(m, a.queueId) : null}>
+          <Signed value={m.scoreDelta} />
+        </WithBreakdown>
+      )
     case "newHigh":
-      return <Signed value={m.mcNewHigh} />
+      return (
+        <WithBreakdown title={col.header ?? col.label} merchant={m} lines={m.daysSinceBoarding ? newHighBreakdown(m, a.queueId) : null}>
+          <Signed value={m.mcNewHigh} />
+        </WithBreakdown>
+      )
     case "jump":
-      return <Signed value={m.mcJump} />
+      return (
+        <WithBreakdown title={col.header ?? col.label} merchant={m} lines={jumpBreakdown(m)}>
+          <Signed value={m.mcJump} />
+        </WithBreakdown>
+      )
     case "volScore":
       return (
-        <>
-          <Signed value={m.volumePct} suffix="%" /> / <Signed value={m.scoreDelta} />
-        </>
+        <WithBreakdown title={col.header ?? col.label} merchant={m} lines={m.daysSinceBoarding ? netAmountDeltaBreakdown(m, a.queueId) : null}>
+          <Signed value={m.volumePct} suffix="%" />
+        </WithBreakdown>
       )
     case "netAmount":
       return <Amount value={m.netAmount} />
     case "history":
-      return `${m.history90d} in 90d`
+      return <span className="tabular-nums">{m.history90d}</span>
     case "alertRealert":
       // On Alerted Merchants, the merchant's kind across its queues: Re-Alert only when every alert re-alerted. Each
       // queue's own kind is in the Queues popup.
@@ -476,7 +569,7 @@ const MONEY: ColumnId[] = ["netAmount", "avgNetTicket", "largestTxn"]
 const choices = (values: readonly string[]) => values.map((v) => ({ value: v, text: v }))
 
 /** The Mastercard-parameter columns: MC Parameters and each parameter's Actual Indicator. */
-const MC_PARAMETER_COLUMNS: ColumnId[] = ["violated", "mcBand", "scoreDelta", "newHigh", "jump", "volScore"]
+const MC_PARAMETER_COLUMNS: ColumnId[] = ["violated", "mcBand", "scoreDelta", "newHigh", "jump", "volScore", "partialHistory"]
 
 /**
  * The columns a queue's grid leaves out, as a queue alerts on one system's parameters only: a Mastercard queue shows no
@@ -485,29 +578,34 @@ const MC_PARAMETER_COLUMNS: ColumnId[] = ["violated", "mcBand", "scoreDelta", "n
 const notInQueue = (workable: boolean): ColumnId[] => (workable ? ["vwAlerts"] : MC_PARAMETER_COLUMNS)
 
 /**
- * On Alerted Merchants, the Mastercard measures are not columns: each value sits beside its code in Parameters. They
- * stay filterable, through columns the table holds but never shows.
+ * The columns the grid holds in this scope. Every one a filter reaches is a column users can show (owner, 2026-12-10):
+ * a grid never filters on a value it hides.
  */
-const FILTER_ONLY: Record<ViewScope, ColumnId[]> = { queue: [], merchant: ["mcBand", "scoreDelta", "newHigh", "jump", "volScore"] }
-
-/** The columns the grid holds in this scope: the ones it can show, then the filter-only ones. */
 const gridColumns = (scope: ViewScope, workable: boolean) => {
   const out = scope === "queue" ? notInQueue(workable) : []
-  return [...columnsForScope(scope), ...FILTER_ONLY[scope].map(columnById)].filter((c) => !out.includes(c.id))
+  return columnsForScope(scope).filter((c) => !out.includes(c.id))
 }
 
-/** One filter field per column the grid holds (shown, hidden in the current view, or filter-only). */
-function filterFields(scope: ViewScope, workable: boolean): FilterField<Row>[] {
+/** One filter field per column the grid holds (shown or hidden in the current view). */
+function filterFields(scope: ViewScope, workable: boolean, people: string[]): FilterField<Row>[] {
   return gridColumns(scope, workable).map((c): FilterField<Row> => {
-    // A filter-only measure is named with its parameter, as its column heading would be.
-    const label = FILTER_ONLY[scope].includes(c.id) ? (c.header ?? c.label) : c.label
+    const label = c.label
     switch (c.id) {
       case "workStatus":
         return { id: c.id, label, type: "enum", options: choices(["Unworked", "WIP", "Worked"]), read: (r) => STATUS_LABEL[r.status] }
       case "disposition":
         return { id: c.id, label, type: "enum", options: choices(DISPOSITIONS), read: (r) => r.dispositions ?? [] }
       case "assignee":
-        return { id: c.id, label, type: "text", read: (r) => r.assignee ?? "" }
+        // Picked from a list, as the people who work merchants are a known few.
+        return { id: c.id, label, type: "enum", options: choices(people), read: (r) => r.assignee ?? "" }
+      case "partialHistory":
+        return { id: c.id, label, type: "enum", options: choices(["Yes", "No"]), read: (r) => sortValue(r, c.id) as string }
+      case "mcc":
+        // Typed text, matching the code or its description.
+        return { id: c.id, label, type: "text", read: (r) => mccText(r.merchant) }
+      case "reasonCode":
+        // Picked by pattern, as the sheet asks: one choice covers the pattern's code in every merchant group.
+        return { id: c.id, label, type: "enum", options: choices([...FRAUD_PATTERNS, ...GENUINE_PATTERNS]), read: (r) => MC_REASON_CODES[latestReasonCode(r.merchant)]?.pattern ?? "" }
       case "mcBand":
         return { id: c.id, label, type: "enum", options: choices(BANDS), read: (r) => mcBand(r.merchant.mcScore) }
       case "queueName":
@@ -572,14 +670,16 @@ export function AlertGrid({
    * parameters only. */
   workable?: boolean
 }) {
-  const { viewState } = useTitan()
+  const { viewState, merchantWork } = useTitan()
   const state = viewState[scope]
   const view = state.views.find((v) => v.id === state.activeId) ?? state.views[0]
 
-  // Work status is per queue, so only queue grids show it: the status tabs and the Disposition column.
+  // The status tabs are a queue's: its merchants to work through. Alerted Merchants shows each merchant's status as a column.
   const queueLevel = scope === "queue"
   const [tab, setTab] = React.useState<StatusTab>(initialTab)
-  const fields = React.useMemo(() => filterFields(scope, workable), [scope, workable])
+  // Last Updated By's choices: everyone who holds or worked a merchant in the grid, A–Z.
+  const people = React.useMemo(() => [...new Set(rows.map((r) => r.assignee).filter((n): n is string => !!n))].sort(), [rows])
+  const fields = React.useMemo(() => filterFields(scope, workable, people), [scope, workable, people])
 
   // Every column the grid holds, in Edit View's order: the locked columns, the view's columns (shown or not), then the
   // filter-only ones. Only the locked and the view's shown columns show.
@@ -606,7 +706,7 @@ export function AlertGrid({
     worked: rows.filter((r) => r.status === "worked").length,
   }
   // The unified grid (every queue) has one row per merchant; a queue's grid has one row per merchant in that queue.
-  const base = React.useMemo(() => (queueLevel ? rows : byMerchant(rows)), [queueLevel, rows])
+  const base = React.useMemo(() => (queueLevel ? rows : byMerchant(rows, merchantWork)), [queueLevel, rows, merchantWork])
   const data = tab === "all" ? base : base.filter((r) => r.status === tab)
 
   // Built from DataTable's parts, laid out as DataTable lays them out, so the grid can hold columns it does not show.

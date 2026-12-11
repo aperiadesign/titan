@@ -876,8 +876,59 @@ function mcAlertHistoryFor(merchant: Merchant, workFor: (queueId: string) => Wor
 }
 
 // ---------- Transactions ----------
-/** MC reason codes: A0xx for merchants boarded within a year of the report date, A1xx for older ones. */
-export const MC_REASON_CODES: Record<string, string> = {
+// MC Reason Codes, as Mastercard sent them on 11/09/2026 (wiki: Titan / MC Reason Codes). Each code combines a merchant
+// group, by days open, with a pattern: A0xx, A1xx and A2xx are Fraud Codes, A801–A815 Genuine Codes.
+export type MerchantGroup = "New Merchant" | "Yearly Onboarded Merchant" | "Established Merchant"
+export const MERCHANT_GROUPS: MerchantGroup[] = ["New Merchant", "Yearly Onboarded Merchant", "Established Merchant"]
+
+/** A merchant's group by days open: New fewer than 90, Yearly Onboarded up to 365, Established after. */
+export const merchantGroup = (daysOpen: number): MerchantGroup =>
+  daysOpen < 90 ? "New Merchant" : daysOpen <= 365 ? "Yearly Onboarded Merchant" : "Established Merchant"
+
+/** The patterns, in Mastercard's order, with names shortened from its descriptions. Fraud pattern n is A0nn, A1nn, A2nn. */
+export const FRAUD_PATTERNS = [
+  "High chargeback count",
+  "Spike in chargeback total",
+  "In a high-risk MCC",
+  "High chargeback volume with cross-border",
+  "Spike in transaction count with cross-border",
+  "High chargeback volume",
+  "High ratio of card-not-present (CNP) declines",
+  "Spike in CNP purchase amount",
+  "Spike in international transaction count",
+  "Spike in declined transaction count",
+  "Spike in card-not-present transaction count",
+  "High ticket value of international transactions",
+  "High ratio of same-card transactions",
+  "Spike in transactions",
+  "Mail order or telephone order (MOTO) deviation",
+  "Refund deviation",
+  "Dormant merchant with spike in transactions",
+  "High ratio of authorization test transactions",
+  "High-value recurring transactions from cross-border",
+  "High volume ratio from same-card transactions",
+  "Complex risky transaction patterns",
+] as const
+/** Genuine pattern n is A80n for a New Merchant, A80(n+5) Yearly Onboarded and A81n Established. */
+export const GENUINE_PATTERNS = [
+  "Transaction frequency is normal",
+  "Transaction volume is normal",
+  "Currency is normal for the type and location of the business",
+  "Low chargeback ratio",
+  "Normal transaction patterns",
+] as const
+
+export interface McReasonCode {
+  code: string
+  type: "Fraud Code" | "Genuine Code"
+  group: MerchantGroup
+  pattern: string
+  /** Mastercard's own words, as it wrote them; shown with a capital first letter. */
+  description: string
+}
+
+/** Every code's description as Mastercard wrote it. */
+const MC_DESCRIPTIONS: Record<string, string> = {
   A001: "New merchant with high chargeback count",
   A002: "New merchant with spike in chargeback total",
   A003: "New merchant is in a high-risk MCC",
@@ -899,19 +950,74 @@ export const MC_REASON_CODES: Record<string, string> = {
   A019: "Merchant has high-value recurring transactions from cross-border",
   A020: "Merchant with high volume ratio from same-card transactions",
   A021: "New merchant with complex risky transaction patterns",
-  A101: "Yearly onboarded merchants with high chargeback count",
-  A102: "Yearly onboarded merchants with spike in chargeback total",
-  A103: "Yearly onboarded merchants is in a high-risk MCC",
-  A104: "Yearly onboarded merchants with high chargeback volume with cross-border",
-  A105: "Yearly onboarded merchants with spike in transactions count with cross-border",
-  A106: "Yearly onboarded merchants with high chargeback volume",
-  A107: "Yearly onboarded merchants with high ratio of CNP declines",
-  A108: "Yearly onboarded merchants with spike of CNP purchase amount",
-  A109: "Yearly onboarded merchants with spike of international transaction count",
-  A110: "Yearly onboarded merchants with spike of declines transaction count",
-  A111: "Yearly onboarded merchants with spike in card-not-present transaction count",
-  A112: "Yearly onboarded merchants with high ticket value international transactions",
+  A101: "yearly onboarded merchants with high chargeback count",
+  A102: "yearly onboarded merchants with spike in chargeback total",
+  A103: "yearly onboarded merchants is in a high-risk MCC",
+  A104: "yearly onboarded merchants with high chargeback volume with cross-border",
+  A105: "yearly onboarded merchants with spike in transactions count with cross-border",
+  A106: "yearly onboarded merchants with high chargeback volume",
+  A107: "yearly onboarded merchants with high ratio of CNP declines",
+  A108: "yearly onboarded merchants with spike of CNP purchase amount",
+  A109: "yearly onboarded merchants with spike of international transaction count",
+  A110: "yearly onboarded merchants with spike of declines transaction count",
+  A111: "yearly onboarded merchants with spike in card-not-present transaction count",
+  A112: "yearly onboarded merchants with high ticket value international transactions",
+  A113: "yearly onboarded merchants with ratio of same-card transactions",
+  A114: "yearly onboarded merchants with spike in transactions",
+  A115: "yearly onboarded merchants moto deviation",
+  A116: "yearly onboarded merchants refund deviation",
+  A117: "yearly onboarded dormant merchant spike in transaction",
+  A118: "yearly onboarded merchants with high ratio of auth test transaction",
+  A119: "yearly onboarded merchants has high-value recurring transactions from cross-border",
+  A120: "yearly onboarded merchants with high volume ratio from same-card transactions",
+  A121: "yearly onboarded merchants with complex risky transaction patterns",
+  A201: "Established merchants with high chargeback count",
+  A202: "Established merchants with spike in chargeback total",
+  A203: "Established merchants is in a high-risk MCC",
+  A204: "Established merchants with high chargeback volume with cross-border",
+  A205: "Established merchants with spike in transactions count with cross-border",
+  A206: "Established merchants with high chargeback volume",
+  A207: "Established merchants with high ratio of CNP declines",
+  A208: "Established merchants with spike of CNP purchase amount",
+  A209: "Established merchants with spike of international transaction count",
+  A210: "Established merchants with spike of declines transaction count",
+  A211: "Established merchants with spike in card-not-present transaction count",
+  A212: "Established merchants with high ticket value international transactions",
+  A213: "Established merchants with high ratio of same-card transactions",
+  A214: "Established merchants with spike in transactions",
+  A215: "Established merchants with moto deviation",
+  A216: "Established merchants with refund deviation",
+  A217: "Established dormant merchant spike in transactions",
+  A218: "Established merchants with high ratio of auth test transaction",
+  A219: "Established merchants has high-value recurring transactions from cross-border",
+  A220: "Established merchants with high volume ratio from same-card transactions",
+  A221: "Established merchants with complex risky transaction patterns",
+  A801: "New merchant's transaction frequency is normal",
+  A802: "New merchant's transaction volume is normal",
+  A803: "New merchant currency is normal for the type and location of the business",
+  A804: "New merchant with low chargeback ratio",
+  A805: "New merchant with normal transaction patterns",
+  A806: "yearly onboarded merchants's transaction fequency is normal",
+  A807: "yearly onboarded merchants's transaction volume is normal",
+  A808: "yearly onboarded merchants currency is normal for the type and location of the business",
+  A809: "yearly onboarded merchants with low chargeback ratio",
+  A810: "yearly onboarded merchants with normal transaction patterns",
+  A811: "Established merchants's transaction fequency is normal",
+  A812: "Established merchants's transaction volume is normal",
+  A813: "Established merchants currency is normal for the type and location of the business",
+  A814: "Established merchants with low chargeback ratio",
+  A815: "Established merchants with normal transaction patterns",
 }
+
+const pad = (n: number) => String(n).padStart(3, "0")
+
+/** Every MC Reason Code, keyed by code: 63 Fraud Codes and 15 Genuine Codes. */
+export const MC_REASON_CODES: Record<string, McReasonCode> = Object.fromEntries(
+  MERCHANT_GROUPS.flatMap((group, g) => [
+    ...FRAUD_PATTERNS.map((pattern, i) => `A${pad(g * 100 + i + 1)}` as const).map((code, i) => ({ code, type: "Fraud Code" as const, group, pattern: FRAUD_PATTERNS[i]})),
+    ...GENUINE_PATTERNS.map((pattern, i) => ({ code: `A${800 + g * 5 + i + 1}`, type: "Genuine Code" as const, group, pattern })),
+  ]).map((c) => [c.code, { ...c, description: MC_DESCRIPTIONS[c.code] }]),
+)
 
 export interface Transaction {
   reportDate: string
@@ -955,15 +1061,21 @@ function digits(rand: () => number, n: number) {
   return Array.from({ length: n }, () => Math.floor(rand() * 10)).join("")
 }
 
+const latestCodes = new Map<string, string>()
+/** The reason code that came with the merchant's latest MC score: its latest transaction's ("" with no transactions). */
+export function latestReasonCode(merchant: Merchant): string {
+  if (!latestCodes.has(merchant.mid)) latestCodes.set(merchant.mid, transactionsFor(merchant)[0]?.reasonCode ?? "")
+  return latestCodes.get(merchant.mid)!
+}
+
 export function transactionsFor(merchant: Merchant): Transaction[] {
   const rand = seeded(Number(merchant.mid.slice(-6)))
   const rows: Transaction[] = []
   let score = merchant.mcScore
-  const [bm, bd, by] = merchant.boarded.split("/").map(Number)
-  const isNew = new Date(2026, 9, 28).getTime() - new Date(by, bm - 1, bd).getTime() < 365 * 24 * 60 * 60 * 1000
-  // Each merchant has a few reason codes that dominate, as in real data: six codes from its group, weighted.
+  // Each merchant has a few reason codes that dominate, as in real data: six Fraud Codes of its merchant group, weighted.
   const codeRand = seeded(Number(merchant.mid.slice(-6)) * 7 + 3)
-  const group = Object.keys(MC_REASON_CODES).filter((c) => c.startsWith(isNew ? "A0" : "A1"))
+  const mine = merchantGroup(merchant.daysSinceBoarding)
+  const group = Object.values(MC_REASON_CODES).filter((c) => c.group === mine && c.type === "Fraud Code").map((c) => c.code)
   // A seeded Fisher-Yates shuffle, so the server and the browser pick the same codes.
   const shuffled = [...group]
   for (let i = shuffled.length - 1; i > 0; i--) {

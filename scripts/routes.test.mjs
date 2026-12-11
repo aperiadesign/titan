@@ -7,7 +7,7 @@ import fs from "node:fs"
 import path from "node:path"
 import { fileURLToPath } from "node:url"
 
-import { caseHref, casePaneHref, merchantHref, queueOfPath, sectionOf } from "../src/lib/routes.ts"
+import { caseHref, merchantHref, queueOfPath, sectionOf } from "../src/lib/routes.ts"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const read = (f) => fs.readFileSync(path.join(ROOT, f), "utf8")
@@ -26,11 +26,9 @@ test("a merchant opened from Alerted Merchants sits under it", () => {
   assert.equal(sectionOf(href), "/merchants")
 })
 
-test("a case stays under the address its merchant was opened at, on its own page and in the pane", () => {
+test("a case opens on its own page, under the address its merchant was opened at", () => {
   assert.equal(caseHref("m1", "104882", "q1"), "/queues/q1/merchants/m1/cases/104882")
   assert.equal(caseHref("m1", "104882"), "/merchants/m1/cases/104882")
-  assert.equal(casePaneHref("m1", "104882", "q1"), "/queues/q1/merchants/m1?case=104882",
-    "Keep the open case in the merchant's address (?case=), so Back closes the pane")
 })
 
 test("both addresses render the same merchant page and the same case page, so they cannot drift apart", () => {
