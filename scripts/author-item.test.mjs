@@ -94,7 +94,7 @@ test("notes, comments and Activity Log entries sit in an AuthorList, a line join
   for (const [file, what] of [
     ["src/components/titan/merchant-notes.tsx", "the merchant's notes and Activity Log"],
     ["src/components/titan/merchant-cases.tsx", "a case's comments"],
-    ["src/components/titan/case-pane.tsx", "a case's Activity Log"],
+    ["src/components/titan/case-page.tsx", "a case's Activity Log"],
   ]) {
     const src = read(file)
     assert.match(src, /<AuthorList\b/, `List ${what} in an AuthorList (${file}).`)

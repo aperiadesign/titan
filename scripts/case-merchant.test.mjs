@@ -8,7 +8,7 @@ import path from "node:path"
 import { fileURLToPath } from "node:url"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
-const src = fs.readFileSync(path.join(ROOT, "src/components/titan/case-pane.tsx"), "utf8")
+const src = fs.readFileSync(path.join(ROOT, "src/components/titan/case-page.tsx"), "utf8")
 
 /** The text of useCaseProperties' list, the facts a case's page header and its sheet both show. */
 function properties(code) {
@@ -18,10 +18,10 @@ function properties(code) {
 
 test("the case's page header lists its Merchant first, linked to the merchant's page", () => {
   const props = properties(src)
-  assert.ok(props, "List the case's facts in useCaseProperties (src/components/titan/case-pane.tsx)")
+  assert.ok(props, "List the case's facts in useCaseProperties (src/components/titan/case-page.tsx)")
   const first = props.match(/\[\s*"([^"]+)"/)?.[1]
   assert.equal(first, "Merchant",
-    'List "Merchant" as the case\'s first property in useCaseProperties (src/components/titan/case-pane.tsx), so users see whose case it is')
+    'List "Merchant" as the case\'s first property in useCaseProperties (src/components/titan/case-page.tsx), so users see whose case it is')
   assert.match(props, /href=\{merchantHref\(merchant\.mid, queueId\)\}/,
     "Link the Merchant property to merchantHref(merchant.mid, queueId) in a RecordLink, so users go back to the merchant under the queue they came from")
 })
@@ -33,7 +33,7 @@ test("a case's Outcome is one of its facts, right after its Status", () => {
   const props = properties(src)
   const labels = [...props.matchAll(/^\s*\[\s*"([^"]+)"/gm)].map((m) => m[1])
   assert.equal(labels[labels.indexOf("Status") + 1], "Outcome",
-    'List "Outcome" right after "Status" in useCaseProperties (src/components/titan/case-pane.tsx), not in CaseDetailsCard')
+    'List "Outcome" right after "Status" in useCaseProperties (src/components/titan/case-page.tsx), not in CaseDetailsCard')
 })
 
 test("a case's sheet shows its page header's facts, from the one list, and Details holds no fact twice", () => {
@@ -75,13 +75,13 @@ test("a case shows the same cards in its sheet as in its pane", () => {
   const sheet = fs.readFileSync(path.join(ROOT, "src/components/titan/case-sheet.tsx"), "utf8")
   for (const card of ["CaseDetailsCard", "CaseCommentsCard", "CaseActivityLogCard"])
     assert.match(sheet, new RegExp(`<${card}\\b`),
-      `Show the case's ${card} in its sheet, the card its pane shows (Card: a group keeps its card wherever it shows), not a layout of the sheet's own`)
+      `Show the case's ${card} in its sheet, the card its page shows (Card: a group keeps its card wherever it shows), not a layout of the sheet's own`)
   assert.doesNotMatch(sheet, /<(DetailSection|TabsList|FieldSet)\b/,
-    "Build no section of the case in case-sheet.tsx: use the cards from case-pane.tsx, so the sheet and the pane cannot drift apart")
+    "Build no section of the case in case-sheet.tsx: use the cards from case-page.tsx, so the sheet and the page cannot drift apart")
 })
 
 test("a case's Details lead its one column, and sit beside its Comments from the large width", () => {
-  const pane = fs.readFileSync(path.join(ROOT, "src/components/titan/case-pane.tsx"), "utf8")
+  const pane = fs.readFileSync(path.join(ROOT, "src/components/titan/case-page.tsx"), "utf8")
   const details = pane.match(/<CaseDetailsCard c=\{c\} className="([^"]*)"/)?.[1] ?? ""
   assert.match(details, /(^|\s)order-first(\s|$)/,
     "Give the case's CaseDetailsCard order-first, so on a phone and in the narrow pane its Details come before its Comments")

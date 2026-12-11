@@ -7,34 +7,3 @@
 /* Temporary overrides of aperia-ds5, each opening with the version it patches. scripts/check-css.mjs fails once
    aperia-ds5 is updated, until each is removed (or, only if the new release still lacks its fix, re-tagged). */
 
-/* TEMP aperia-ds5 0.5.0-beta.1: preview of #25, the phone bar and the phone sidebar's header at 56px. */
-@media (max-width: 767.98px) {
-  [data-phone-bar] { min-height: 56px; padding-block: 8px; }
-  [data-mobile="true"] [data-slot="sidebar-header"] { min-height: 56px; padding-block: 8px; }
-}
-
-/* TEMP aperia-ds5 0.5.0-beta.1: preview of fix/tabs-scroll, a row of tabs wider than its container fills it and
-   scrolls sideways inside it, with no scrollbar. */
-[data-slot="tabs-list"][data-orientation="horizontal"] {
-  max-width: 100%; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none;
-}
-[data-slot="tabs-list"][data-orientation="horizontal"] > [data-slot="tabs-trigger"] { flex-shrink: 0; }
-
-/* TEMP aperia-ds5 0.5.0-beta.1: preview of fix/card-description, a card's description runs under the action too, as the action
-   takes only the title's line, so it does not wrap in the narrow first column on a phone. */
-[data-slot="card-header"] > [data-slot="card-description"] { grid-column: 1 / -1; }
-
-/* TEMP aperia-ds5 0.5.0-beta.1: preview of fix/filter-panel. 1) The Filter
-   popover has no "Filters" title; its button names it. 2) The Sort menu labels its directions "Direction", as "Sort By"
-   labels the columns. 4) The look only: a filter row with no column yet shows Operator and Value as disabled fields
-   (the real fix makes them disabled selects saying "Pick a column first."). */
-[data-slot="popover-content"] > div:first-child > p.font-medium:first-child { display: none; }
-[data-slot="dropdown-menu-content"] [role="group"][aria-label="Direction"]::before {
-  content: "Direction"; display: block; padding: 4px 6px; font-size: 12px; line-height: 16px; font-weight: 400;
-  color: var(--muted-foreground);
-}
-[data-slot="popover-content"] .grid > div.h-8.rounded-lg[aria-hidden="true"] {
-  background: var(--control); box-shadow: 0 0 0 0.5px var(--input); opacity: 0.5;
-}
-/* Group labels are regular weight in every menu and list (aperia-ds5 fix/filter-panel 2a05e1d). */
-[data-slot="dropdown-menu-label"], [cmdk-group-heading] { font-weight: 400; }

@@ -33,22 +33,34 @@ function ParameterHelp({ code }: { code: string }) {
   const name = nameOf(code)
   if (!text && !name) return null
   return (
+    <HelpMark label={`${code}${name ? ` ${name}` : ""}, definition`} title={name}>
+      {text}
+    </HelpMark>
+  )
+}
+
+/**
+ * Titan's one way to give a value more information (owner, 2026-12-11): a question mark beside it whose tooltip holds
+ * it, as users may not know to hover a text. A title on the tooltip's first line when given, the information below.
+ */
+export function HelpMark({ label, title, children }: { label: string; title?: React.ReactNode; children: React.ReactNode }) {
+  return (
     <Tooltip>
       <TooltipTrigger asChild>
         <button
           type="button"
-          aria-label={`${code}${name ? ` ${name}` : ""}, definition`}
+          aria-label={label}
           className="text-muted-foreground rounded-sm align-middle outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           <CircleHelp className="size-3.5" aria-hidden />
         </button>
       </TooltipTrigger>
       <TooltipContent className="max-w-xs">
-        {/* One block, so the name sits above the definition: the tooltip lays its children out in a row. */}
+        {/* One block, so the title sits above the information: the tooltip lays its children out in a row. */}
         <div>
-          {/* A line's space between the name and the definition, so the name reads as the tooltip's title. */}
-          {name && <div className="mb-2 font-medium">{name}</div>}
-          {text}
+          {/* A line's space between the title and the information, so the title reads as the tooltip's title. */}
+          {title && <div className="mb-2 font-medium">{title}</div>}
+          {children}
         </div>
       </TooltipContent>
     </Tooltip>

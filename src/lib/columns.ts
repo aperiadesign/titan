@@ -32,6 +32,8 @@ export type ColumnId =
   | "mcScore24hAvg"
   | "txnCount"
   | "openCases"
+  | "reasonCode"
+  | "partialHistory"
 
 export interface ColumnDef {
   id: ColumnId
@@ -50,29 +52,41 @@ export interface ColumnDef {
 }
 
 export const COLUMNS: ColumnDef[] = [
-  // A queue's merchant: where its work stands, how it was worked, and who holds it, as three columns.
-  { id: "workStatus", label: "Work Status", locked: true, width: 150, minWidth: "min-w-[150px]", scopes: ["queue"] },
+  // Where the merchant's work stands, how it was worked, and who holds it, as three columns: a queue's grid and Alerted
+  // Merchants alike (owner, 2026-12-10). On Alerted Merchants they are the merchant's own work, as its page shows it.
+  { id: "workStatus", label: "Work Status", locked: true, width: 150, minWidth: "min-w-[150px]" },
   { id: "mid", label: "MID", locked: true, width: 160, minWidth: "min-w-[160px]" },
   { id: "merchantName", label: "Merchant Name", locked: true, width: 300, minWidth: "min-w-[300px]" },
-  { id: "disposition", label: "Disposition", width: 190, minWidth: "min-w-[190px]", scopes: ["queue"] },
-  { id: "assignee", label: "Last Updated By", width: 160, minWidth: "min-w-[160px]", scopes: ["queue"] },
-  // How many queues alerted on the merchant; the count opens a card that lists them.
-  { id: "queueName", label: "Queues", align: "right", width: 100, minWidth: "min-w-[100px]", scopes: ["merchant"] },
-  { id: "mcc", label: "MCC", width: 90, minWidth: "min-w-[90px]" },
+  { id: "disposition", label: "Disposition", width: 190, minWidth: "min-w-[190px]" },
+  { id: "assignee", label: "Last Updated By", width: 160, minWidth: "min-w-[160px]" },
+  // How many queues alerted on the merchant; the count opens a card that lists them. Left-aligned like every count button
+  // (Parameters, Disposition): a button is not a figure to compare digit by digit (owner, 2026-12-10).
+  { id: "queueName", label: "Queues", width: 100, minWidth: "min-w-[100px]", scopes: ["merchant"] },
+  // The code and its English description, as Merchant Information shows it (owner, 2026-12-10).
+  { id: "mcc", label: "MCC", width: 300, minWidth: "min-w-[300px]" },
   { id: "violated", label: "MC Parameters", width: 190, minWidth: "min-w-[190px]", scopes: ["queue"] },
   { id: "vwAlerts", label: "VW Parameters", width: 190, minWidth: "min-w-[190px]", scopes: ["queue"] },
   // How many parameters alerted on the merchant, a count per system beside its mark; the count opens the list.
   { id: "parameters", label: "Parameters", width: 150, minWidth: "min-w-[150px]", scopes: ["merchant"] },
   { id: "mcScore", label: "MC Score", code: "A1", align: "right", width: 120, minWidth: "min-w-[120px]" },
-  // A Mastercard parameter's Actual Indicator, on a Mastercard queue only. On Alerted Merchants the value sits beside its code in
-  // Parameters, and filters still reach it.
-  { id: "mcBand", label: "MC Band", header: "MC Band · P#C1", code: "P#C1", width: 160, minWidth: "min-w-[160px]", scopes: ["queue"] },
+  // The reason code that came with the latest score, beside it: its pattern, then the code. A fact of the merchant's, the
+  // same in every queue, so both grids show it (owner, 2026-12-11).
+  { id: "reasonCode", label: "MC Reason Code", width: 380, minWidth: "min-w-[380px]" },
+  // A Mastercard parameter's Actual Indicator, headed with its code. MC Band and MC Jump are facts of the merchant, so
+  // Alerted Merchants shows them too. MC Score Δ, MC New High and Net Amount Δ % compare against periods each queue's
+  // DQ Assignment sets (Prior 30 Days, Prior 90 Days), so they are a queue's grid only (owner, 2026-12-11).
+  { id: "mcBand", label: "MC Band", header: "MC Band · P#C1", code: "P#C1", width: 160, minWidth: "min-w-[160px]" },
   { id: "scoreDelta", label: "MC Score Δ", header: "MC Score Δ · P#C2", code: "P#C2", align: "right", width: 180, minWidth: "min-w-[180px]", scopes: ["queue"] },
   { id: "newHigh", label: "MC New High", header: "MC New High · P#C7", code: "P#C7", align: "right", width: 180, minWidth: "min-w-[180px]", scopes: ["queue"] },
-  { id: "jump", label: "MC Jump", header: "MC Jump · P#C5", code: "P#C5", align: "right", width: 160, minWidth: "min-w-[160px]", scopes: ["queue"] },
-  { id: "volScore", label: "Vol %/MC Score Δ", header: "Vol % / Score Δ · P#C11", code: "P#C11", align: "right", width: 200, minWidth: "min-w-[200px]", scopes: ["queue"] },
+  { id: "jump", label: "MC Jump", header: "MC Jump · P#C5", code: "P#C5", align: "right", width: 160, minWidth: "min-w-[160px]" },
+  // P#C11's volume half only, as a whole-number %: its score half is the P#C2 column (owner, 2026-12-10).
+  { id: "volScore", label: "Net Amount Δ %", header: "Net Amount Δ % · P#C11", code: "P#C11", align: "right", width: 200, minWidth: "min-w-[200px]", scopes: ["queue"] },
+  // Whether any of the queue's prior periods reaches back further than the merchant was boarded, so the measures beside
+  // it rest on fewer days than the queue sets: a queue's grid only, as the periods are the queue's (owner, 2026-12-11).
+  { id: "partialHistory", label: "Partial History", width: 150, minWidth: "min-w-[150px]", scopes: ["queue"] },
   { id: "netAmount", label: "Net Amount", code: "A23", align: "right", width: 160, minWidth: "min-w-[160px]" },
-  { id: "history", label: "History", align: "right", width: 140, minWidth: "min-w-[140px]" },
+  // How many times the merchant alerted in 90 days: alerts, not parameter violations (owner, 2026-12-10).
+  { id: "history", label: "Alerts 90 Days", align: "right", width: 140, minWidth: "min-w-[140px]" },
   // How many of the merchant's cases are still being worked (Open, On Hold, Reopened): someone is already looking into it.
   { id: "openCases", label: "Open Cases", align: "right", width: 130, minWidth: "min-w-[130px]" },
   { id: "alertRealert", label: "Alert/Re-Alert", width: 150, minWidth: "min-w-[150px]" },
@@ -104,11 +118,13 @@ export const DEFAULT_VISIBLE: ColumnId[] = [
   "violated",
   "vwAlerts",
   "mcScore",
+  "reasonCode",
   "mcBand",
   "scoreDelta",
   "newHigh",
   "jump",
   "volScore",
+  "partialHistory",
   "netAmount",
   "history",
   "openCases",

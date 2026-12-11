@@ -20,12 +20,9 @@ export const queueOfPath = (pathname: string): string | undefined => pathname.ma
 export const merchantHref = (mid: string, queueId?: string) =>
   queueId ? `/queues/${queueId}/merchants/${mid}` : `/merchants/${mid}`
 
-/** A case's own page, under its merchant: where a case opens when it does not sit in a pane beside the merchant. */
+/** A case's own page, under its merchant: where a case opens. */
 export const caseHref = (mid: string, caseId: string, queueId?: string) => `${merchantHref(mid, queueId)}/cases/${caseId}`
 
-/** The merchant's page with a case open in the pane beside it: in the address, so Back closes the pane. */
-export const casePaneHref = (mid: string, caseId: string, queueId?: string) =>
-  `${merchantHref(mid, queueId)}?case=${encodeURIComponent(caseId)}`
 
 /** The sidebar entry a page sits under: the first part of its address. */
 export const sectionOf = (pathname: string) => `/${pathname.split("/")[1] ?? ""}`

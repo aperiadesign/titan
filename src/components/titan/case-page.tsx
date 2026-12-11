@@ -2,20 +2,17 @@
 
 import * as React from "react"
 import Link from "next/link"
-import { ExternalLink, Inbox, X } from "lucide-react"
+import { ExternalLink, Inbox } from "lucide-react"
 
-import { AppPaneContent, Button, PageHeader, ReasonTooltip, RecordLink, toast, useSheet } from "aperia-ds5"
+import { Button, PageHeader, ReasonTooltip, RecordLink, toast, useSheet } from "aperia-ds5"
 import { Field, FieldError } from "aperia-ds5"
 import { Card, CardContent, CardHeader, CardTitle } from "aperia-ds5"
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
-import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { formatDate } from "aperia-ds5/format"
 import { DetailRow, DetailSection } from "@/components/recipes/detail-section"
 import { CaseCommentList, CaseSheet, CaseStatusBadge, CommentCount, NONE } from "./merchant-cases"
 import { ActivityItem } from "./merchant-notes"
 import { AuthorList } from "./author-item"
-import { PaneWindow } from "./pane-window"
-import { useCasePane } from "./case-pane-address"
 import { merchantHref, queueOfPath } from "@/lib/routes"
 import { usePathname } from "next/navigation"
 import { RichTextEditor, recordRichTextUsage } from "./rich-text"
@@ -29,56 +26,13 @@ import { useTitan } from "@/lib/store"
 export const lines = (values: string[]) =>
   values.length ? <div className="flex flex-col">{values.map((v) => <span key={v}>{v}</span>)}</div> : NONE
 
-/**
- * A case, read in a pane beside its merchant's page, so the merchant's alerts and transactions stay in view (App Shell:
- * a record's details go in a pane beside its list, not in a sheet). Its opener edits it from here, in the case's sheet,
- * as every form opens in a sheet. Titan's first second pane: a trial of aperia-ds5's split view.
- */
-export function CasePane({
-  mid,
-  id,
-  className,
-  style,
-}: {
-  mid: string
-  id: string
-  className?: string
-  style?: React.CSSProperties
-}) {
-  const { close } = useCasePane(mid)
-  return (
-    <PaneWindow className={className} style={style} aria-label="Case">
-      <AppPaneContent>
-        <CaseBody mid={mid} id={id} onClose={close} />
-      </AppPaneContent>
-    </PaneWindow>
-  )
-}
-
-/** A case on its own page, the only pane: its Merchant property leads back to the merchant. */
+/** A case on its own page: its Merchant property leads back to the merchant. */
 export function CasePage({ mid, id }: { mid: string; id: string }) {
   return <CaseBody mid={mid} id={id} />
 }
 
-/**
- * A pane's own close, in its PageHeader's menu slot, at the end of the title's line (Titan has no pane header). Shown only while another pane sits
- * beside it: a single pane is the page.
- */
-export function PaneClose({ label, onClick }: { label: string; onClick: () => void }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button variant="ghost" size="icon-sm" aria-label={label} onClick={onClick}>
-          <X />
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent>Close</TooltipContent>
-    </Tooltip>
-  )
-}
-
-/** The case, in a pane or on its page, with the sheet its opener edits it in; or that it is not found. */
-function CaseBody({ mid, id, onClose }: { mid: string; id: string; onClose?: () => void }) {
+/** The case, with the sheet its opener edits it in; or that it is not found. */
+function CaseBody({ mid, id }: { mid: string; id: string }) {
   const { cases } = useTitan()
   const c = (cases[mid] ?? []).find((x) => x.id === id)
   const sheet = useSheet<RiskCase | null>(null)
@@ -92,13 +46,13 @@ function CaseBody({ mid, id, onClose }: { mid: string; id: string; onClose?: () 
     )
   return (
     <>
-      <CaseView mid={mid} c={c} onEdit={() => sheet.show(c)} onClose={onClose} />
+      <CaseView mid={mid} c={c} onEdit={() => sheet.show(c)} />
       <CaseSheet mid={mid} sheet={sheet} />
     </>
   )
 }
 
-function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdit: () => void; onClose?: () => void }) {
+function CaseView({ mid, c, onEdit }: { mid: string; c: RiskCase; onEdit: () => void }) {
   const editable = canEditCase(c, CURRENT_USER.name)
   const properties = useCaseProperties(mid, c)
   return (
@@ -123,9 +77,6 @@ function CaseView({ mid, c, onEdit, onClose }: { mid: string; c: RiskCase; onEdi
             </Button>
           </>
         }
-        // In the pane beside the merchant: the pane's own Close, in the menu slot, which stays at the end of the title's
-        // line on a phone too.
-        menu={onClose && <PaneClose label="Close Case" onClick={onClose} />}
         properties={properties}
       />
       {/* The merchant page's split: a main column and a side column (9/3) from the page container's large width (60rem),
