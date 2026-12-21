@@ -26,7 +26,7 @@ import { PeriodSelect, ViolationHistory, type Period } from "@/components/titan/
 import { Tabs, TabsList, TabsTrigger } from "aperia-ds5"
 import { openVisionWeb } from "@/components/titan/links"
 import { useReportDay, useTitan } from "@/lib/store"
-import { alertsForMerchant, allAlertsForMerchant, getMerchant, transactionsFor, type Merchant } from "@/lib/data"
+import { alertsForMerchant, allAlertsForMerchant, getMerchant, maskAccount, transactionsFor, type Merchant } from "@/lib/data"
 import { Amount } from "@/components/titan/numbers"
 import { aToZ } from "@/lib/filter-order"
 
@@ -128,15 +128,19 @@ const TXN_COLUMNS: ColumnDef<DataTableFeatures, Txn>[] = [
  */
 function TransactionHistory({ merchant, days }: { merchant: Merchant; days: TxnDays }) {
   const reportDay = useReportDay()
-  // The period's days, counted back from the Report Date: 1 is the Report Date alone.
+  const { fullAccountNumbers } = useTitan()
+  // The period's days, counted back from the Report Date: 1 is the Report Date alone. Account numbers are masked unless
+  // the user's VisionWeb role shows them in full, so search finds only the digits the user sees.
   const all = React.useMemo(() => {
     const end = toDate(reportDay).getTime()
     const start = end - (Number(days) - 1) * 24 * 60 * 60 * 1000
-    return transactionsFor(merchant).filter((t) => {
-      const at = toDate(t.reportDate).getTime()
-      return at >= start && at <= end
-    })
-  }, [merchant, days, reportDay])
+    return transactionsFor(merchant)
+      .filter((t) => {
+        const at = toDate(t.reportDate).getTime()
+        return at >= start && at <= end
+      })
+      .map((t) => (fullAccountNumbers ? t : { ...t, account: maskAccount(t.account) }))
+  }, [merchant, days, reportDay, fullAccountNumbers])
   const table = useDataTable({ columns: TXN_COLUMNS, data: all })
   // Each filter compares its column's value: list choices from the merchant's own transactions, numbers as numbers.
   const fields = React.useMemo<FilterField<Txn>[]>(

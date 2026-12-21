@@ -1149,6 +1149,8 @@ export function transactionsFor(merchant: Merchant): Transaction[] {
   const codes = shuffled.map((value, i) => ({ weight: codeWeights[i], value }))
   // VisionWeb's fields come from their own sequence, so the other values stay as they were.
   const vwRand = seeded(Number(merchant.mid.slice(-6)) * 13 + 5)
+  // The account numbers' hidden digits come from their own sequence too, so nothing else changes.
+  const accountRand = seeded(Number(merchant.mid.slice(-6)) * 17 + 11)
   // Start at 05:48 PM on the report date and walk backwards ~7 minutes per transaction; then the six days before, each
   // with a share of the report date's count, so Transaction History has a week to show.
   const days = [0, 1, 2, 3, 4, 5, 6]
@@ -1183,7 +1185,11 @@ export function transactionsFor(merchant: Merchant): Transaction[] {
       dateTime: formatDateTime(t),
       card,
       country,
-      account: `${bin.slice(0, 6)}******${digits(rand, 4)}`,
+      // The full number (15 digits on Amex, 16 on the rest); who sees it unmasked follows VisionWeb (maskAccount).
+      account: (() => {
+        const last4 = digits(rand, 4)
+        return bin + digits(accountRand, (card === "Amex" ? 15 : 16) - bin.length - 4) + last4
+      })(),
       bin,
       type: isRefund ? "Refund" : "Sale",
       amount: isRefund ? -amount : amount,
@@ -1326,6 +1332,9 @@ export const DISPOSITIONS = [
 ] as const
 
 export const CURRENT_USER = { name: "Dana Ruiz", email: "dana.ruiz@example.com" }
+
+/** An account number as a user without VisionWeb's full-number permission sees it: the first 6 and last 4 digits. */
+export const maskAccount = (account: string) => account.slice(0, 6) + "*".repeat(account.length - 10) + account.slice(-4)
 
 // ---------- Formatting ----------
 export function formatCurrency(n: number) {

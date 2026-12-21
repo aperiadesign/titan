@@ -45,6 +45,11 @@ interface TitanState {
   reportDate: Date
   setReportDate: (d: Date) => void
 
+  /** Whether the user sees full account numbers, as their VisionWeb role allows (the doc's change requests). The demo
+   *  switches it from the account menu, to show both (owner, 2026-12-21); masked as it opens. */
+  fullAccountNumbers: boolean
+  setFullAccountNumbers: (on: boolean) => void
+
   /** Work status per Mastercard alert, keyed by alert id: what the merchant's work covered when it came in. */
   statuses: Record<string, AlertStatus>
   /** The merchant's status: the least-worked of its alerts (all the same, once the merchant is worked). */
@@ -130,6 +135,7 @@ function initialViews(scope: ViewScope): ViewState {
 
 export function TitanProvider({ children }: { children: React.ReactNode }) {
   const [reportDate, setReportDate] = React.useState(() => new Date(2026, 9, 28))
+  const [fullAccountNumbers, setFullAccountNumbers] = React.useState(false)
   const [statuses, setStatuses] = React.useState<Record<string, AlertStatus>>(() =>
     Object.fromEntries(
       ALERTS.map((a) => {
@@ -167,6 +173,8 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
     () => ({
       reportDate,
       setReportDate,
+      fullAccountNumbers,
+      setFullAccountNumbers,
       statuses,
       merchantStatus: (mid) => merchantWorkOf(statuses, mid).status,
       merchantWork: (mid) => merchantWorkOf(statuses, mid),
@@ -312,7 +320,7 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
       },
       closeDqDetails: () => setDqMid(null),
     }),
-    [reportDate, statuses, viewState, notes, activity, cases, dqMid, dqQueueId, dqView]
+    [reportDate, fullAccountNumbers, statuses, viewState, notes, activity, cases, dqMid, dqQueueId, dqView]
   )
 
   return <TitanContext.Provider value={value}>{children}</TitanContext.Provider>
