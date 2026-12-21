@@ -31,11 +31,10 @@ import { initials } from "aperia-ds5/format"
 import { avatarColors } from "@/lib/avatar-colors"
 import { sectionOf } from "@/lib/routes"
 
-/** The Aperia Risk logo with "on the Ask Nanci platform" under it, one 146×32 artwork from the Figma logo component
- *  (Logo-AperiaRisk, Type=Risk W), level with the sidebar trigger beside it. */
+/** The artwork is white only, so it needs the sidebar's dark background. */
 function AppLogo() {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/brand/aperia-risk.svg" alt="Aperia Risk on the Ask Nanci platform" className="h-8 w-auto" />
+  return <img src="/brand/titan-risk.svg" alt="Titan Risk" className="h-6 w-auto" />
 }
 
 const NAV = [
@@ -79,7 +78,7 @@ export function AppSidebar() {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem className="flex items-center">
-            {/* The header's row is 40px (a 48px band), so the 32px logo has room around it, as the Sidebar spec sets. */}
+            {/* The header's row is 40px (a 48px band), so the 24px logo has room around it, as the Sidebar spec sets. */}
             <SidebarMenuButton asChild className="h-10 hover:bg-transparent active:bg-transparent">
               <Link href="/queues">
                 <AppLogo />

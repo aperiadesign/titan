@@ -13,11 +13,11 @@ import { TitanProvider } from "@/lib/store"
 
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] })
 
-// A tab's title is short: the feature, then the app, such as "Alerted Merchants · Aperia Risk", never a record's name.
+// A tab's title is short: the feature, then the app, such as "Alerted Merchants · Titan Risk", never a record's name.
 // The feature comes first, so a narrow tab still shows it (scripts/page-titles.test.mjs checks).
 export const metadata: Metadata = {
-  title: { default: "Aperia Risk", template: "%s · Aperia Risk" },
-  description: "Aperia Risk: Mastercard queues and alerted merchants. On the Ask Nanci platform.",
+  title: { default: "Titan Risk", template: "%s · Titan Risk" },
+  description: "Titan Risk: Mastercard queues and alerted merchants. On the Ask Nanci platform.",
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

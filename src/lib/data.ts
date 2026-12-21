@@ -1167,7 +1167,7 @@ export interface Activity {
   detail?: string
   /** The queue that alerted. */
   queueId?: string
-  /** Where a person did it, Aperia Risk ("Titan") or VisionWeb, as a note shows; none for System. */
+  /** Where a person did it, Titan Risk ("Titan") or VisionWeb, as a note shows; none for System. */
   source?: "Titan" | "VisionWeb"
   /** The case it changed, so the case's own Activity Log lists it too. */
   caseId?: string

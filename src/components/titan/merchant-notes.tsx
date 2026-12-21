@@ -15,7 +15,7 @@ import { QueueSourceLogo } from "./vw-logo"
 import { AuthorItem, AuthorList } from "./author-item"
 
 /** One note, an AuthorItem: the author's picture, name and when, its More Actions at the row's end, and under them the
- *  note with where it was written (Aperia Risk or VisionWeb). */
+ *  note with where it was written (Titan Risk or VisionWeb). */
 function NoteItem({ mid, note }: { mid: string; note: Note }) {
   const { updateNote, deleteNote } = useTitan()
   const [editing, setEditing] = React.useState(false)
@@ -27,7 +27,7 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
       author={note.author}
       title={<ItemTitle>{note.author}</ItemTitle>}
       time={note.dateTime}
-      source={note.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}
+      source={note.source === "VisionWeb" ? "VisionWeb" : "Titan Risk"}
       actions={editable && !editing && (
           // One More Actions menu, so the name and time keep the column's width.
           <DropdownMenu>
@@ -128,7 +128,7 @@ export function ActivityItem({ entry }: { entry: Activity }) {
       }
       time={entry.dateTime}
       // Where a person did it; System's alerts say where on their queue's line.
-      source={entry.source && (entry.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk")}
+      source={entry.source && (entry.source === "VisionWeb" ? "VisionWeb" : "Titan Risk")}
     >
       {(queue || entry.detail) && (
       <div className="flex min-w-0 flex-col items-start gap-1">

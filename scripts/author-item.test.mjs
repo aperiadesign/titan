@@ -2,7 +2,7 @@
 // - a small avatar (sm, 24px) on the title's line, System's gear the same size. It was lg (40px), then the default
 //   (32px) centred on the name and time: both read too large (owner, 2026-12-04 and 2026-12-07);
 // - the title with its time right under it, no gap between their lines (owner, 2026-12-04);
-// - where it was written (VisionWeb, Aperia Risk) after the time as plain text, not a badge;
+// - where it was written (VisionWeb, Titan Risk) after the time as plain text, not a badge;
 // - a slot for the entry's actions at the end of the title's row, for every list;
 // - the body indented to the title's edge, never boxed;
 // - a line joining the entries' avatars, in every list.
