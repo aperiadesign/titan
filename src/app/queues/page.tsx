@@ -1,7 +1,7 @@
 "use client"
 
 import Link from "next/link"
-import { Ellipsis, Settings2 } from "lucide-react"
+import { Ellipsis, Minus, Settings2, TrendingDown, TrendingUp } from "lucide-react"
 
 import { Button, PageHeader } from "aperia-ds5"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "aperia-ds5"
@@ -15,8 +15,11 @@ import { QUEUES, alertsForQueue, type QueueSource } from "@/lib/data"
 import { summarize, useRows } from "@/lib/use-rows"
 import { Amount } from "@/components/titan/numbers"
 import { aToZ } from "@/lib/filter-order"
+import { HelpMark } from "@/components/titan/parameter-help"
+import { formatReportDay, useTitan } from "@/lib/store"
+import { formatChange, queueTrend, type QueueTrend } from "@/lib/queue-trend"
 
-type QueueRow = { id: string; name: string; source: QueueSource } & ReturnType<typeof summarize>
+type QueueRow = { id: string; name: string; source: QueueSource; trend: QueueTrend | null; reportDay: string } & ReturnType<typeof summarize>
 
 /** A status count; a non-zero count is set in medium weight so the queues with work stand out. A VisionWeb queue's
  * counts are VisionWeb's statuses. */
@@ -62,6 +65,50 @@ function QueueActions({ queue }: { queue: QueueRow }) {
   )
 }
 
+/**
+ * The Report Date's alerted merchant count against the 7 days before it (the doc's change requests, a nice to have):
+ * the change against the 7-day average, with an arrow so it never rests on color alone. Titan sets no threshold for
+ * "unusual" (owner, 2026-12-21). More alerted merchants than usual is the warning, in the destructive color, as a rise
+ * is on the MC Score card; a fall keeps the body color, since a drop can mean a late or missing file, not good news
+ * (owner, 2026-12-21). The days and the average are in a help mark.
+ */
+function Trend({ queue }: { queue: QueueRow }) {
+  const t = queue.trend
+  if (!t) return <span className="text-muted-foreground">—</span>
+  const Arrow = t.change > 0 ? TrendingUp : t.change < 0 ? TrendingDown : Minus
+  return (
+    <span className="inline-flex items-center gap-1.5">
+      <span
+        className={cn(
+          "inline-flex items-center gap-1 tabular-nums",
+          t.change > 0 && "text-destructive",
+        )}
+      >
+        <Arrow className={cn("size-3.5 shrink-0", t.change <= 0 && "text-muted-foreground")} aria-hidden />
+        {formatChange(t.change)}
+      </span>
+      <HelpMark label={`7-Day Trend, ${queue.name}`} title="7-Day Trend">
+        <ul>
+          <li>
+            {queue.reportDay} (Report Date): {queue.total}
+          </li>
+          <li>7-day average: {t.average}</li>
+        </ul>
+        <ul className="mt-2">
+          {t.days
+            .filter((d) => !d.isReportDate)
+            .reverse()
+            .map((d) => (
+              <li key={d.day.getTime()} className="tabular-nums">
+                {formatReportDay(d.day)}: {d.count}
+              </li>
+            ))}
+        </ul>
+      </HelpMark>
+    </span>
+  )
+}
+
 const columns: ColumnDef<DataTableFeatures, QueueRow>[] = [
   {
     accessorKey: "name", meta: { cellClassName: "min-w-[250px]" },
@@ -72,6 +119,8 @@ const columns: ColumnDef<DataTableFeatures, QueueRow>[] = [
   // Which system's parameters trigger the queue: a Mastercard queue is worked here, a VisionWeb queue in VisionWeb.
   { accessorKey: "source", meta: { cellClassName: "min-w-[130px]" }, header: "Source" },
   { accessorKey: "total", meta: { align: "right", cellClassName: "min-w-[170px]" }, header: "Alerted Merchants", cell: ({ row }) => <span className="tabular-nums">{row.original.total}</span> },
+  // Sorted by the change against the 7-day average: descending puts the biggest jumps first.
+  { id: "trend", accessorFn: (q) => q.trend?.change ?? 0, meta: { cellClassName: "min-w-[150px]" }, header: "7-Day Trend", cell: ({ row }) => <Trend queue={row.original} /> },
   { accessorKey: "unworked", meta: { align: "right", cellClassName: "min-w-[120px]" }, header: "Unworked", cell: ({ row }) => <Count count={row.original.unworked} /> },
   { accessorKey: "wip", meta: { align: "right", cellClassName: "min-w-[90px]" }, header: "WIP", cell: ({ row }) => <Count count={row.original.wip} /> },
   { accessorKey: "worked", meta: { align: "right", cellClassName: "min-w-[110px]" }, header: "Worked", cell: ({ row }) => <Count count={row.original.worked} /> },
@@ -96,6 +145,7 @@ const filterFields: FilterField<QueueRow>[] = [
   { id: "name", label: "Detection Queue", type: "text", read: (q) => q.name },
   { id: "source", label: "Source", type: "enum", options: [{ value: "Mastercard", text: "Mastercard" }, { value: "VisionWeb", text: "VisionWeb" }], read: (q) => q.source },
   { id: "total", label: "Alerted Merchants", type: "number", read: (q) => q.total },
+  { id: "trend", label: "7-Day Trend", type: "number", read: (q) => q.trend?.change ?? 0 },
   { id: "unworked", label: "Unworked", type: "number", read: (q) => q.unworked },
   { id: "wip", label: "WIP", type: "number", read: (q) => q.wip },
   { id: "worked", label: "Worked", type: "number", read: (q) => q.worked },
@@ -106,12 +156,18 @@ const filterFields: FilterField<QueueRow>[] = [
 export default function QueueViewPage() {
   // Every queue's alerts, VisionWeb's too.
   const rows = useRows(QUEUES.flatMap((q) => alertsForQueue(q.id)))
-  const data: QueueRow[] = QUEUES.map((q) => ({
-    id: q.id,
-    name: q.name,
-    source: q.source,
-    ...summarize(rows.filter((r) => r.alert.queueId === q.id)),
-  }))
+  const { reportDate } = useTitan()
+  const data: QueueRow[] = QUEUES.map((q) => {
+    const summary = summarize(rows.filter((r) => r.alert.queueId === q.id))
+    return {
+      id: q.id,
+      name: q.name,
+      source: q.source,
+      trend: queueTrend(q.id, summary.total, reportDate),
+      reportDay: formatReportDay(reportDate),
+      ...summary,
+    }
+  })
 
   return (
     <>

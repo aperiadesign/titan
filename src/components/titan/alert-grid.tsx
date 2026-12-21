@@ -794,33 +794,49 @@ export function AlertGrid({
     const shown = new Set([...lockedColumns(scope).map((c) => c.id), ...(viewColumns ?? []).filter((c) => c.visible).map((c) => c.id)])
     const titan = ordered.map((id) => tableColumn(columnById(id), fields.find((f) => f.id === id)!))
     return {
-      // Alerted Merchants is worked from its list (owner, 2026-12-18): one row per merchant, so a row's actions are
-      // Merchant Details' own, for the merchant as a whole, in its More actions menu. A merchant only VisionWeb alerted on is worked there, so it
-      // has none. Not on a detection queue's grid: there a row reads as that queue's alert alone (held for the doc).
-      columns: queueLevel ? titan : [...titan, actionsColumn<Row>((row) => (worksInTitan(row) ? <RowWorkMenu mid={row.merchant.mid} name={row.merchant.name} /> : null))],
+      // Both grids are worked from their list: a row's actions are Merchant Details' own, for the merchant as a whole, in
+      // its More actions menu (owner, 2026-12-18). Working a merchant from one detection queue's list changes it in every
+      // detection queue, for the alerts so far, as VisionWeb's Barometer Report does (the doc's writer, 2026-12-21). A
+      // merchant only VisionWeb alerted on is worked there, so it has none, and a VisionWeb queue's grid no column.
+      columns: workable
+        ? [...titan, actionsColumn<Row>((row) => (worksInTitan(row) ? <RowWorkMenu mid={row.merchant.mid} name={row.merchant.name} /> : null))]
+        : titan,
       visibility: Object.fromEntries(ordered.map((id) => [id, shown.has(id)])),
     }
-  }, [scope, workable, viewColumns, fields, queueLevel])
+  }, [scope, workable, viewColumns, fields])
 
   // The unified grid (every queue) has one row per merchant; a queue's grid has one row per merchant in that queue.
   const base = React.useMemo(() => (queueLevel ? rows : byMerchant(rows, merchantWork)), [queueLevel, rows, merchantWork])
-  // Counted by row: by merchant on Alerted Merchants.
-  const counts = {
-    all: base.length,
-    unworked: base.filter((r) => r.status === "unworked").length,
-    wip: base.filter((r) => r.status === "wip").length,
-    worked: base.filter((r) => r.status === "worked").length,
-  }
   const data = tab === "all" ? base : base.filter((r) => r.status === tab)
 
   // Built from DataTable's parts, laid out as DataTable lays them out, so the grid can hold columns it does not show.
   const table = useDataTable({ columns, data })
+
+  // The tabs count what the search and filters leave, every status alike, so each tab's number is the rows it would show.
+  // A second table holds every status and takes the grid's search and filters as they change.
+  const counter = useDataTable({ columns, data: base })
+  const { globalFilter, columnFilters } = table.store.state
+  const filterKey = JSON.stringify([globalFilter, columnFilters])
+  React.useEffect(() => {
+    counter.setGlobalFilter(globalFilter)
+    counter.setColumnFilters(columnFilters)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [filterKey])
+  const left = counter.getFilteredRowModel().rows.map((r) => r.original)
+  // Counted by row: by merchant on Alerted Merchants.
+  const counts = {
+    all: left.length,
+    unworked: left.filter((r) => r.status === "unworked").length,
+    wip: left.filter((r) => r.status === "wip").length,
+    worked: left.filter((r) => r.status === "worked").length,
+  }
   // Applied while rendering, before anything paints, so a hidden column never shows for a moment.
   const visibilityKey = JSON.stringify(visibility)
   const [appliedKey, setAppliedKey] = React.useState<string | null>(null)
   if (appliedKey !== visibilityKey) {
     setAppliedKey(visibilityKey)
     table.setColumnVisibility(visibility)
+    counter.setColumnVisibility(visibility)
   }
   const sortFields = dataTableSortFields(table)
 
