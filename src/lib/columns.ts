@@ -6,10 +6,14 @@ export type ColumnId =
   | "workStatus"
   | "disposition"
   | "assignee"
+  | "lockedBy"
   | "mid"
   | "merchantName"
   | "queueName"
   | "mcc"
+  | "iso"
+  | "subIso"
+  | "agent"
   | "violated"
   | "vwAlerts"
   | "parameters"
@@ -38,7 +42,8 @@ export type ColumnId =
 export interface ColumnDef {
   id: ColumnId
   label: string
-  /** Header label in the grid, if different (e.g. "MC Band · P#C1"). */
+  /** Header label in the grid, if different from the label. Never a parameter code (owner, 2026-12-18): the code
+   *  stays in Edit View's list. */
   header?: string
   /** Source code shown at the right of the Edit View list (A1, P#C1…). */
   code?: string
@@ -56,14 +61,25 @@ export const COLUMNS: ColumnDef[] = [
   // Merchants alike (owner, 2026-12-10). On Alerted Merchants they are the merchant's own work, as its page shows it.
   { id: "workStatus", label: "Work Status", locked: true, width: 150, minWidth: "min-w-[150px]" },
   { id: "mid", label: "MID", locked: true, width: 160, minWidth: "min-w-[160px]" },
-  { id: "merchantName", label: "Merchant Name", locked: true, width: 300, minWidth: "min-w-[300px]" },
+  // As wide as its longest name, from 160px (its heading) up to 240px, where a longer name is cut short and shows in
+  // full on hover (owner, 2026-12-18: 300px left it far wider than its names, frozen at the left).
+  { id: "merchantName", label: "Merchant Name", locked: true, width: 240, minWidth: "min-w-[160px]" },
   { id: "disposition", label: "Disposition", width: 190, minWidth: "min-w-[190px]" },
-  { id: "assignee", label: "Last Updated By", width: 160, minWidth: "min-w-[160px]" },
+  { id: "assignee", label: "Last Updated by", width: 160, minWidth: "min-w-[160px]" },
+  // Who holds the merchant in WIP (owner, 2026-12-18): shown from Edit View, hidden by default, as the Work Status
+  // badge's tooltip already names the holder. Its filter narrows to one person's work, such as your own. A lock is
+  // Titan's, so a VisionWeb queue's grid does not hold it.
+  { id: "lockedBy", label: "Locked by", width: 160, minWidth: "min-w-[160px]" },
   // How many queues alerted on the merchant; the count opens a card that lists them. Left-aligned like every count button
   // (Parameters, Disposition): a button is not a figure to compare digit by digit (owner, 2026-12-10).
-  { id: "queueName", label: "Queues", width: 100, minWidth: "min-w-[100px]", scopes: ["merchant"] },
+  { id: "queueName", label: "Detection Queues", width: 190, minWidth: "min-w-[190px]", scopes: ["merchant"] },
   // The code and its English description, as Merchant Information shows it (owner, 2026-12-10).
   { id: "mcc", label: "MCC", width: 300, minWidth: "min-w-[300px]" },
+  // The merchant's hierarchy (the doc's change requests: narrow the list by hierarchy). Off at first, as the grid is
+  // wide; their filters are always there, first in the Filter's Column list (owner, 2026-12-21).
+  { id: "iso", label: "ISO", width: 140, minWidth: "min-w-[140px]" },
+  { id: "subIso", label: "Sub-ISO", width: 150, minWidth: "min-w-[150px]" },
+  { id: "agent", label: "Agent", width: 150, minWidth: "min-w-[150px]" },
   { id: "violated", label: "MC Parameters", width: 190, minWidth: "min-w-[190px]", scopes: ["queue"] },
   { id: "vwAlerts", label: "VW Parameters", width: 190, minWidth: "min-w-[190px]", scopes: ["queue"] },
   // How many parameters alerted on the merchant, a count per system beside its mark; the count opens the list.
@@ -75,12 +91,12 @@ export const COLUMNS: ColumnDef[] = [
   // A Mastercard parameter's Actual Indicator, headed with its code. MC Band and MC Jump are facts of the merchant, so
   // Alerted Merchants shows them too. MC Score Δ, MC New High and Net Amount Δ % compare against periods each queue's
   // DQ Assignment sets (Prior 30 Days, Prior 90 Days), so they are a queue's grid only (owner, 2026-12-11).
-  { id: "mcBand", label: "MC Band", header: "MC Band · P#C1", code: "P#C1", width: 160, minWidth: "min-w-[160px]" },
-  { id: "scoreDelta", label: "MC Score Δ", header: "MC Score Δ · P#C2", code: "P#C2", align: "right", width: 180, minWidth: "min-w-[180px]", scopes: ["queue"] },
-  { id: "newHigh", label: "MC New High", header: "MC New High · P#C7", code: "P#C7", align: "right", width: 180, minWidth: "min-w-[180px]", scopes: ["queue"] },
-  { id: "jump", label: "MC Jump", header: "MC Jump · P#C5", code: "P#C5", align: "right", width: 160, minWidth: "min-w-[160px]" },
+  { id: "mcBand", label: "MC Band", code: "P#C1", width: 160, minWidth: "min-w-[160px]" },
+  { id: "scoreDelta", label: "MC Score Δ", code: "P#C2", align: "right", width: 180, minWidth: "min-w-[180px]", scopes: ["queue"] },
+  { id: "newHigh", label: "MC New High", code: "P#C7", align: "right", width: 180, minWidth: "min-w-[180px]", scopes: ["queue"] },
+  { id: "jump", label: "MC Jump", code: "P#C5", align: "right", width: 160, minWidth: "min-w-[160px]" },
   // P#C11's volume half only, as a whole-number %: its score half is the P#C2 column (owner, 2026-12-10).
-  { id: "volScore", label: "Net Amount Δ %", header: "Net Amount Δ % · P#C11", code: "P#C11", align: "right", width: 200, minWidth: "min-w-[200px]", scopes: ["queue"] },
+  { id: "volScore", label: "Net Amount Δ %", code: "P#C11", align: "right", width: 200, minWidth: "min-w-[200px]", scopes: ["queue"] },
   // Whether any of the queue's prior periods reaches back further than the merchant was boarded, so the measures beside
   // it rest on fewer days than the queue sets: a queue's grid only, as the periods are the queue's (owner, 2026-12-11).
   { id: "partialHistory", label: "Partial History", width: 150, minWidth: "min-w-[150px]", scopes: ["queue"] },

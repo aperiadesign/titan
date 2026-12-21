@@ -105,7 +105,7 @@ export interface RiskCase extends Omit<CaseDraft, "comment"> {
   comments: CaseComment[]
 }
 
-/** What saving a case changes, as entries for its merchant's Activity Log: Assigned To by name, from
+/** What saving a case changes, as entries for its merchant's Activity Log: Assigned to by name, from
  * the old value to the new, as Work Status is; any other field as one edit. Oldest first, the order they are logged in. */
 export function caseChanges(before: RiskCase, patch: Partial<Omit<CaseDraft, "comment">>): Omit<Activity, "id" | "dateTime">[] {
   const id = before.id
@@ -114,7 +114,7 @@ export function caseChanges(before: RiskCase, patch: Partial<Omit<CaseDraft, "co
   const edited = (Object.keys(rest) as (keyof typeof rest)[]).some((k) => JSON.stringify(rest[k]) !== JSON.stringify(before[k]))
   if (edited) out.push({ action: `edited case ${id}.`, caseAction: "edited case.", caseId: id })
   if (assignee !== undefined && assignee !== before.assignee)
-    out.push({ action: `changed Assigned To of case ${id}`, caseAction: "changed Assigned To", change: { from: before.assignee || "—", to: assignee || "—" }, caseId: id })
+    out.push({ action: `changed Assigned to of case ${id}`, caseAction: "changed Assigned to", change: { from: before.assignee || "—", to: assignee || "—" }, caseId: id })
   return out
 }
 
@@ -122,7 +122,15 @@ export function caseChanges(before: RiskCase, patch: Partial<Omit<CaseDraft, "co
 export const isOpenCase = (c: Pick<RiskCase, "status">) => c.status.group !== "Closed"
 
 /** Only the person who opened a case edits it in Titan. Everyone else reads it, and works it in VisionWeb. */
-export const canEditCase = (c: Pick<RiskCase, "createdBy">, user: string) => c.createdBy === user
+/**
+ * Who may change a note or a case follows the user's VisionWeb permissions, the same for one made in VisionWeb or in
+ * Titan (the doc's change requests). The demo's role edits and deletes its own: what its user wrote or opened.
+ */
+export const VW_PERMISSIONS = { notes: "own", cases: "own" } as const
+
+export const canEditCase = (c: Pick<RiskCase, "createdBy">, user: string) => VW_PERMISSIONS.cases === "own" && c.createdBy === user
+export const canDeleteCase = canEditCase
+export const canChangeNote = (n: { author: string }, user: string) => VW_PERMISSIONS.notes === "own" && n.author === user
 
 /** What the form says for each field it refuses, by CASE_RULES. Empty when the case can save. */
 export function caseIssues(d: CaseDraft): { path: (keyof CaseDraft)[]; message: string }[] {

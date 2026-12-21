@@ -10,6 +10,8 @@ import { CaseActivityLogCard, CaseCommentsCard, CaseDetailsCard, useCaseProperti
 import { CaseForm } from "./merchant-cases"
 import { PaneSheet } from "./pane-window"
 import { canEditCase, type RiskCase } from "@/lib/cases"
+import { DeleteCaseButton } from "./case-delete"
+import { openVisionWeb } from "./links"
 import { CURRENT_USER } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { caseHref, queueOfPath } from "@/lib/routes"
@@ -58,7 +60,7 @@ export function CaseRecordSheet({ mid, sheet }: { mid: string; sheet: ReturnType
           onDone={() => (c ? setEditing(false) : sheet.onOpenChange(false))}
         />
       ) : (
-        <CaseRead mid={mid} c={c} editable={editable} onEdit={() => setEditing(true)} />
+        <CaseRead mid={mid} c={c} editable={editable} onEdit={() => setEditing(true)} onDeleted={() => sheet.onOpenChange(false)} />
       )}
     </PaneSheet>
   )
@@ -69,7 +71,7 @@ export function CaseRecordSheet({ mid, sheet }: { mid: string; sheet: ReturnType
  * keeps its card wherever it shows) in the page's one column: its Details, its Comments, then its Activity Log. Edit
  * Case and Open in VisionWeb in the footer.
  */
-function CaseRead({ mid, c, editable, onEdit }: { mid: string; c: RiskCase; editable: boolean; onEdit: () => void }) {
+function CaseRead({ mid, c, editable, onEdit, onDeleted }: { mid: string; c: RiskCase; editable: boolean; onEdit: () => void; onDeleted: () => void }) {
   const properties = useCaseProperties(mid, c)
   return (
     <>
@@ -89,6 +91,10 @@ function CaseRead({ mid, c, editable, onEdit }: { mid: string; c: RiskCase; edit
         <CaseActivityLogCard mid={mid} c={c} />
       </div>
       <SheetFooter>
+        {/* A small record's Delete starts its sheet's footer, apart from its other actions (aperia-ds5 Confirmations
+            and Delete); once deleted, the sheet closes on the merchant's page. */}
+        <DeleteCaseButton mid={mid} c={c} onDeleted={onDeleted} />
+        <span className="flex-1" />
         {/* Shown to everyone, so the case's actions stay in one place; the tooltip says why for anyone but its opener. */}
         <ReasonTooltip reason={editable ? undefined : `Only ${c.createdBy} can edit this case.`}>
           <Button variant="outline" onClick={onEdit} disabled={!editable}>
@@ -97,7 +103,7 @@ function CaseRead({ mid, c, editable, onEdit }: { mid: string; c: RiskCase; edit
         </ReasonTooltip>
         {/* The case is worked in VisionWeb (a demo link, as elsewhere). */}
         <Button asChild>
-          <a href="#" onClick={(e) => e.preventDefault()}>
+          <a href="#" onClick={openVisionWeb()}>
             Open in VisionWeb <ExternalLink />
           </a>
         </Button>

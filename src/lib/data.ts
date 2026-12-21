@@ -116,6 +116,10 @@ export interface Merchant {
   mccDescription: string
   client: string
   processor: string
+  /** The merchant's hierarchy in VisionWeb, top down: its ISO, Sub-ISO and Agent. */
+  iso: string
+  subIso: string
+  agent: string
   boarded: string
   daysSinceBoarding: number
   mcScore: number
@@ -151,6 +155,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Eating Places, Restaurants",
     client: "MVRK",
     processor: "Repay",
+    iso: "ISO1041",
+    subIso: "SUB1041UNA",
+    agent: "AGNT1041UNA",
     boarded: "03/14/2024",
     daysSinceBoarding: 958,
     mcScore: 748,
@@ -192,6 +199,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Digital Goods – Games",
     client: "MVRK",
     processor: "Paysafe",
+    iso: "ISO1041",
+    subIso: "SUB1041UNA",
+    agent: "AGNT1041UNA",
     boarded: "07/02/2025",
     daysSinceBoarding: 483,
     mcScore: 815,
@@ -231,6 +241,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Automotive Service Shops",
     client: "Bluefin",
     processor: "Repay",
+    iso: "ISO6308",
+    subIso: "SUB6308UNA",
+    agent: "AGNT6308UNA",
     boarded: "11/20/2022",
     daysSinceBoarding: 1438,
     mcScore: 821,
@@ -260,7 +273,7 @@ export const MERCHANTS: Merchant[] = [
       [702, 755, 794],
       [690, 744, 794],
     ]),
-    initialWork: { status: "worked", dispositions: ["Cleared — No Action"], assignee: "Marcus Lee" },
+    initialWork: { status: "worked", dispositions: ["Cleared — No Action"], assignee: "Marcus Lee", at: "06:52 AM" },
   },
   {
     mid: "492002114068",
@@ -270,6 +283,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Misc. Food Stores – Specialty",
     client: "MVRK",
     processor: "Fiserv",
+    iso: "ISO1041",
+    subIso: "SUB1041WST",
+    agent: "AGNT1041WST",
     boarded: "05/09/2026",
     daysSinceBoarding: 172,
     mcScore: 677,
@@ -310,6 +326,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Theatrical Producers, Ticket Agencies",
     client: "Bluefin",
     processor: "Paysafe",
+    iso: "ISO6308",
+    subIso: "SUB6308UNA",
+    agent: "AGNT6308NTH",
     boarded: "09/30/2026",
     daysSinceBoarding: 28,
     mcScore: 642,
@@ -340,7 +359,7 @@ export const MERCHANTS: Merchant[] = [
       [630, 636, 642],
     ]),
     // Worked by Dana Ruiz, with two dispositions: its page offers Rework Merchant, to correct it.
-    initialWork: { status: "worked", dispositions: ["Contact Merchant", "Hold Funds"], assignee: "Dana Ruiz" },
+    initialWork: { status: "worked", dispositions: ["Contact Merchant", "Hold Funds"], assignee: "Dana Ruiz", at: "06:58 PM" },
   },
   // Alerted by VisionWeb's queues only (demo data): no Mastercard queue alerted on them.
   {
@@ -351,6 +370,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Furniture, Home Furnishings and Equipment Stores",
     client: "MVRK",
     processor: "Repay",
+    iso: "ISO1041",
+    subIso: "SUB1041UNA",
+    agent: "AGNT1041EST",
     boarded: "07/22/2021",
     daysSinceBoarding: 1924,
     mcScore: 512,
@@ -384,6 +406,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Travel Agencies and Tour Operators",
     client: "MVRK",
     processor: "Repay",
+    iso: "ISO1041",
+    subIso: "SUB1041WST",
+    agent: "AGNT1041WST",
     boarded: "11/03/2025",
     daysSinceBoarding: 359,
     mcScore: 588,
@@ -420,6 +445,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Automotive Parts and Accessories Stores",
     client: "MVRK",
     processor: "Repay",
+    iso: "ISO2275",
+    subIso: "SUB2275UNA",
+    agent: "AGNT2275UNA",
     boarded: "04/11/2026",
     daysSinceBoarding: 200,
     mcScore: 812,
@@ -457,6 +485,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Fast Food Restaurants",
     client: "MVRK",
     processor: "Paysafe",
+    iso: "ISO1041",
+    subIso: "SUB1041UNA",
+    agent: "AGNT1041UNA",
     boarded: "06/30/2026",
     daysSinceBoarding: 120,
     mcScore: 655,
@@ -491,6 +522,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Electronics Stores",
     client: "MVRK",
     processor: "Repay",
+    iso: "ISO2275",
+    subIso: "SUB2275UNA",
+    agent: "AGNT2275UNA",
     boarded: "09/02/2023",
     daysSinceBoarding: 1152,
     mcScore: 705,
@@ -525,6 +559,9 @@ export const MERCHANTS: Merchant[] = [
     mccDescription: "Florists",
     client: "MVRK",
     processor: "Paysafe",
+    iso: "ISO1041",
+    subIso: "SUB1041WST",
+    agent: "AGNT1041WST",
     boarded: "02/14/2022",
     daysSinceBoarding: 1717,
     mcScore: 534,
@@ -574,8 +611,18 @@ export interface Alert {
  * Earlier alerts today on a parameter that alerted again later in the day. A disposition covers the queue's
  * alerts so far that day, so an earlier alert keeps the status it had before the later alert came in.
  */
-export const EARLIER_TODAY: { mid: string; queueId: string; time: string; code: ParamCode; kind: "Alert" | "Re-Alert"; status: WorkStatus }[] = [
-  { mid: "492001837716", queueId: "mc-default-monitoring", time: "12:06 PM", code: "P#C5", kind: "Alert", status: "worked" },
+export const EARLIER_TODAY: {
+  mid: string
+  queueId: string
+  time: string
+  code: ParamCode
+  kind: "Alert" | "Re-Alert"
+  status: WorkStatus
+  /** The indicator as it read at that alert, and the re-alert it set, which the later alert crossed (DQ Details). */
+  indicator?: { actual: string; nextReAlert: string }
+}[] = [
+  // P#C5 alerted at +35 (re-alert at +45 with its +10 increment), then re-alerted at 06:12 PM at +45.
+  { mid: "492001837716", queueId: "mc-default-monitoring", time: "12:06 PM", code: "P#C5", kind: "Alert", status: "worked", indicator: { actual: "+35 points", nextReAlert: "at +45 points" } },
 ]
 
 export const ALERTS: Alert[] = [
@@ -1030,8 +1077,23 @@ export interface Transaction {
   amount: number
   responseCode: string
   fileSource: string
-  score: number
-  reasonCode: string
+  /** Mastercard's post-transaction score and reason code: on Mastercard transactions only, null on Visa, Discover and Amex. */
+  score: number | null
+  reasonCode: string | null
+  // VisionWeb's Transaction History fields.
+  /** How many times the account was used at the merchant that day. */
+  accountUses: number
+  /** The card's expiration, MM/YY. */
+  expiration: string
+  match: "Yes" | "No"
+  /** Approved, Declined or Forced. */
+  adf: "A" | "D" | "F"
+  authCode: string | null
+  avs: string
+  cvv: string
+  keyed: "Yes" | "No"
+  emv: "Yes" | "No"
+  settled: "Yes" | "No"
 }
 
 function seeded(seed: number) {
@@ -1062,9 +1124,9 @@ function digits(rand: () => number, n: number) {
 }
 
 const latestCodes = new Map<string, string>()
-/** The reason code that came with the merchant's latest MC score: its latest transaction's ("" with no transactions). */
+/** The reason code that came with the merchant's latest MC score: its latest Mastercard transaction's ("" with none). */
 export function latestReasonCode(merchant: Merchant): string {
-  if (!latestCodes.has(merchant.mid)) latestCodes.set(merchant.mid, transactionsFor(merchant)[0]?.reasonCode ?? "")
+  if (!latestCodes.has(merchant.mid)) latestCodes.set(merchant.mid, transactionsFor(merchant).find((t) => t.reasonCode)?.reasonCode ?? "")
   return latestCodes.get(merchant.mid)!
 }
 
@@ -1085,11 +1147,17 @@ export function transactionsFor(merchant: Merchant): Transaction[] {
   shuffled.length = 6
   const codeWeights = [0.38, 0.24, 0.15, 0.11, 0.07, 0.05]
   const codes = shuffled.map((value, i) => ({ weight: codeWeights[i], value }))
-  const fileSource = `${merchant.processor.toUpperCase()}_TXN_20261028_01.dat`
-  // Start at 05:48 PM on the report date and walk backwards ~7 minutes per transaction.
-  const start = new Date(2026, 9, 28, 17, 48, 0)
-  for (let i = 0; i < merchant.txnCount; i++) {
-    const t = new Date(start.getTime() - i * 7 * 60 * 1000 + (i % 3) * 60 * 1000)
+  // VisionWeb's fields come from their own sequence, so the other values stay as they were.
+  const vwRand = seeded(Number(merchant.mid.slice(-6)) * 13 + 5)
+  // Start at 05:48 PM on the report date and walk backwards ~7 minutes per transaction; then the six days before, each
+  // with a share of the report date's count, so Transaction History has a week to show.
+  const days = [0, 1, 2, 3, 4, 5, 6]
+  const slots = days.flatMap((d) => {
+    const count = d === 0 ? merchant.txnCount : Math.round(merchant.txnCount * (0.55 + ((d * 37) % 40) / 100))
+    const start = new Date(2026, 9, 28 - d, 17, 48, 0)
+    return Array.from({ length: count }, (_, i) => ({ d, t: new Date(start.getTime() - i * 7 * 60 * 1000 + (i % 3) * 60 * 1000) }))
+  })
+  for (const { d, t } of slots) {
     const isRefund = rand() < 0.08
     const amount = Math.round((10 + rand() * merchant.avgNetTicket * 2) * 100) / 100
     const change = isRefund ? 0 : rand() < 0.3 ? 1 : 0
@@ -1106,8 +1174,12 @@ export function transactionsFor(merchant: Merchant): Transaction[] {
       { weight: 0.06, value: "05" },
       { weight: 0.04, value: "51" },
     ])
+    const isMastercard = card === "Mastercard"
+    const reasonCode = pick(codeRand, codes)
+    const declined = responseCode !== "00"
+    const keyed = vwRand() < 0.18
     rows.push({
-      reportDate: REPORT_DATE,
+      reportDate: formatDateTime(t).slice(0, 10),
       dateTime: formatDateTime(t),
       card,
       country,
@@ -1116,9 +1188,20 @@ export function transactionsFor(merchant: Merchant): Transaction[] {
       type: isRefund ? "Refund" : "Sale",
       amount: isRefund ? -amount : amount,
       responseCode,
-      fileSource,
-      score,
-      reasonCode: pick(codeRand, codes),
+      // Each day's file: "REPAY_TXN_20261027_01.dat" the day before.
+      fileSource: `${merchant.processor.toUpperCase()}_TXN_${t.getFullYear()}${String(t.getMonth() + 1).padStart(2, "0")}${String(t.getDate()).padStart(2, "0")}_01.dat`,
+      score: isMastercard ? score : null,
+      reasonCode: isMastercard ? reasonCode : null,
+      accountUses: 1 + Math.floor(vwRand() * vwRand() * 4),
+      expiration: `${String(1 + Math.floor(vwRand() * 12)).padStart(2, "0")}/${27 + Math.floor(vwRand() * 4)}`,
+      match: vwRand() < 0.9 ? "Yes" : "No",
+      adf: declined ? "D" : vwRand() < 0.03 ? "F" : "A",
+      authCode: declined ? null : Math.floor(vwRand() * 1e6).toString(36).toUpperCase().padStart(6, "0").slice(-6),
+      avs: pick(vwRand, [{ weight: 0.7, value: "Y" }, { weight: 0.12, value: "Z" }, { weight: 0.1, value: "A" }, { weight: 0.08, value: "N" }]),
+      cvv: keyed ? pick(vwRand, [{ weight: 0.85, value: "M" }, { weight: 0.15, value: "N" }]) : "P",
+      keyed: keyed ? "Yes" : "No",
+      emv: keyed ? "No" : vwRand() < 0.8 ? "Yes" : "No",
+      settled: d === 0 ? "No" : "Yes",
     })
     score = Math.max(0, score - change)
   }
@@ -1184,7 +1267,7 @@ export function statusChange(from: WorkStatus, to: WorkStatus) {
 }
 
 /** Minutes of the day back to a time, such as 1110 to "06:30 PM". */
-function timeOfMinutes(m: number) {
+export function timeOfMinutes(m: number) {
   const h = Math.floor(m / 60) % 24
   const pad = (n: number) => String(n).padStart(2, "0")
   return `${pad(h % 12 || 12)}:${pad(m % 60)} ${h < 12 ? "AM" : "PM"}`

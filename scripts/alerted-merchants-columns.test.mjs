@@ -1,5 +1,5 @@
 // Alerted Merchants shows the merchant's own facts (owner, 2026-12-10, from "Titan Alerted Merchant Grid Fields"): Work
-// Status, Disposition and Last Updated By as its page shows them, MC Reason Code, MC Band and MC Jump. Measures against
+// Status, Disposition and Last Updated by as its page shows them, MC Reason Code, MC Band and MC Jump. Measures against
 // periods a queue's DQ Assignment sets (MC Score Δ, MC New High, Net Amount Δ %) are a queue's grid only (2026-12-11).
 // A grid never filters on a value it hides, so it holds no filter-only columns.
 
@@ -31,10 +31,12 @@ test("a merchant row's work is the merchant's, as its page shows it, not its lat
   assert.match(grid, /byMerchant\(rows, merchantWork\)/, "Give Alerted Merchants' rows the merchant's work from merchantWork.")
 })
 
-test("a measure's heading keeps its parameter code on every grid", () => {
-  assert.match(grid, /header: col\.header \?\? col\.label,/, 'Head MC Band "MC Band · P#C1" on Alerted Merchants too: the owner keeps the codes.')
-  assert.match(lineOf("mcBand"), /header: "MC Band · P#C1"/)
-  assert.match(lineOf("jump"), /header: "MC Jump · P#C5"/)
+// The doc's change requests (owner, 2026-12-18): a heading like "MC Band · P#C1" is hard to scan, so headings drop the
+// code on every grid, with no help mark; Edit View's column list keeps it.
+test("a measure's heading has no parameter code, on every grid", () => {
+  assert.match(grid, /header: col\.header \?\? col\.label,/)
+  assert.doesNotMatch(read("src/lib/columns.ts"), /header: "[^"]*P#C/, "Head a measure by its label alone, such as MC Band.")
+  assert.match(lineOf("mcBand"), /label: "MC Band",.*code: "P#C1"/, "Keep the code for Edit View's list.")
 })
 
 // From the sheet's rows (owner, 2026-12-10): History is Alerts 90 Days, a plain count; P#C11's column is its volume %
@@ -42,7 +44,7 @@ test("a measure's heading keeps its parameter code on every grid", () => {
 test("Alerts 90 Days, Net Amount Δ % and MCC read as the sheet names them", () => {
   assert.match(lineOf("history"), /label: "Alerts 90 Days"/, 'Name the 90-day count "Alerts 90 Days": it counts alerts, not violations.')
   assert.doesNotMatch(grid, /in 90d/, "Show Alerts 90 Days as a plain count.")
-  assert.match(lineOf("volScore"), /label: "Net Amount Δ %", header: "Net Amount Δ % · P#C11"/)
+  assert.match(lineOf("volScore"), /label: "Net Amount Δ %", code: "P#C11"/)
   const volCell = grid.slice(grid.indexOf('case "volScore":\n      return ('), grid.indexOf('case "netAmount":\n      return <Amount'))
   assert.match(volCell, /<Signed value=\{m\.volumePct\} suffix="%" \/>/, "Show P#C11's volume % alone: its score half is P#C2.")
   assert.doesNotMatch(volCell, /<Signed value=\{m\.scoreDelta\}/, "Show P#C11's volume % alone: its score half is P#C2.")
@@ -84,7 +86,8 @@ test("every count-button column is left-aligned: Queues as Parameters and Dispos
 
 test("the merchant's transactions read a reason code as Alerted Merchants does", () => {
   const detail = read("src/app/merchants/[mid]/merchant-detail.tsx")
-  assert.match(detail, /cell: \(\{ row \}\) => <ReasonPattern code=\{row\.original\.reasonCode\} \/>/, "Show transactions' reason codes with ReasonPattern.")
+  // Visa, Discover and Amex transactions have no Mastercard reason code (the doc's change requests): theirs read —.
+  assert.match(detail, /cell: \(\{ row \}\) => \(row\.original\.reasonCode \? <ReasonPattern code=\{row\.original\.reasonCode\} \/> : <Dash \/>\)/, "Show transactions' reason codes with ReasonPattern, and — on a transaction with none.")
   assert.doesNotMatch(read("src/components/titan/reason-code.tsx"), /export function ReasonCode\b/, "Keep one way to show a reason code.")
 })
 

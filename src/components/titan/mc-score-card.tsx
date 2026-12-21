@@ -2,6 +2,7 @@
 
 import * as React from "react"
 import { ChartLine, Minus, Table2, TrendingDown, TrendingUp } from "lucide-react"
+import { ReasonPattern } from "./reason-code"
 
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle, Separator } from "aperia-ds5"
 import {
@@ -23,7 +24,7 @@ import {
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "aperia-ds5"
 import { ToggleGroup, ToggleGroupItem } from "aperia-ds5"
 import type { SortField } from "aperia-ds5/list"
-import { lastAlertedFor, mcBand, type Merchant } from "@/lib/data"
+import { lastAlertedFor, latestReasonCode, mcBand, type Merchant } from "@/lib/data"
 import { cn } from "@/lib/utils"
 import { useHeadingSort } from "./heading-sort"
 import { BAND_COLOR, McBandBars } from "./badges"
@@ -162,6 +163,13 @@ export function McScoreCard({ merchant }: { merchant: Merchant }) {
                 </span>
               )
             })}
+          </div>
+          {/* Why the score is what it is: Mastercard's reason code with it, as the grids read it (the pattern, then the
+              code opening Mastercard's description). */}
+          {/* The score column keeps its width: a long pattern wraps onto more lines, its code button under it. */}
+          <div className="flex max-w-72 flex-col gap-1">
+            <span className="text-muted-foreground text-xs">MC Reason Code</span>
+            <ReasonPattern code={latestReasonCode(merchant)} stacked />
           </div>
         </div>
 

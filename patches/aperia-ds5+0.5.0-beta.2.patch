@@ -1,0 +1,100 @@
+diff --git a/node_modules/aperia-ds5/dist/chunk-XEQBX2UI.js b/node_modules/aperia-ds5/dist/chunk-XEQBX2UI.js
+index 92a7603..3080a46 100644
+--- a/node_modules/aperia-ds5/dist/chunk-XEQBX2UI.js
++++ b/node_modules/aperia-ds5/dist/chunk-XEQBX2UI.js
+@@ -1,4 +1,16 @@
+ "use client";
++import {
++  Combobox,
++  ComboboxCollection,
++  ComboboxContent,
++  ComboboxEmpty,
++  ComboboxGroup,
++  ComboboxInput,
++  ComboboxItem,
++  ComboboxLabel,
++  ComboboxList,
++  ComboboxSeparator
++} from "./index.js";
+ import {
+   cn
+ } from "./chunk-W3F5SF2V.js";
+@@ -4897,22 +4909,48 @@ function FilterBuilder({
+   );
+ }
+ var PICK_COLUMN_FIRST = "Pick a column first.";
++// Titan patch (patches/aperia-ds5+*.patch): the Column list is a Combobox, so users can type to find a column, and a
++// field's `group` puts it under that group's heading, grouped fields first. Drop once aperia-ds5 ships its own.
++var NO_GROUP = "";
+ function ColumnSelect({
+   columns,
+   value,
+   onPick
+ }) {
++  const labelOf = (id) => {
++    var _a;
++    return ((_a = columns.find((each) => each.id === id)) == null ? void 0 : _a.label) ?? "";
++  };
++  const groups = [];
++  for (const field of columns) {
++    const name = field.group ?? NO_GROUP;
++    let group = groups.find((each) => each.value === name);
++    if (!group) groups.push(group = { value: name, items: [] });
++    group.items.push(field.id);
++  }
++  groups.sort((a, b) => (a.value === NO_GROUP ? 1 : 0) - (b.value === NO_GROUP ? 1 : 0));
+   return /* @__PURE__ */ jsxs15(
+-    Select,
++    Combobox,
+     {
+-      value,
++      items: groups,
++      value: value ?? null,
++      autoHighlight: true,
++      itemToStringLabel: labelOf,
++      filter: (id, query) => matches(labelOf(id), query.trim()),
+       onValueChange: (id) => {
+         const field = columns.find((each) => each.id === id);
+         if (field) onPick(field);
+       },
+       children: [
+-        /* @__PURE__ */ jsx35(SelectTrigger, { className: "w-full", "aria-label": "Column", children: /* @__PURE__ */ jsx35(SelectValue, { placeholder: "Pick a column" }) }),
+-        /* @__PURE__ */ jsx35(SelectContent, { position: "popper", children: columns.map((field) => /* @__PURE__ */ jsx35(SelectItem, { value: field.id, children: field.label }, field.id)) })
++        /* @__PURE__ */ jsx35(ComboboxInput, { className: "w-full", "aria-label": "Column", placeholder: "Pick a column" }),
++        /* @__PURE__ */ jsxs15(ComboboxContent, { children: [
++          /* @__PURE__ */ jsx35(ComboboxEmpty, { children: "Nothing matches." }),
++          /* @__PURE__ */ jsx35(ComboboxList, { children: (group, index) => /* @__PURE__ */ jsxs15(ComboboxGroup, { items: group.items, children: [
++            index > 0 && /* @__PURE__ */ jsx35(ComboboxSeparator, {}),
++            group.value !== NO_GROUP && /* @__PURE__ */ jsx35(ComboboxLabel, { children: group.value }),
++            /* @__PURE__ */ jsx35(ComboboxCollection, { children: (id) => /* @__PURE__ */ jsx35(ComboboxItem, { value: id, children: labelOf(id) }, id) })
++          ] }, group.value || "rest") })
++        ] })
+       ]
+     }
+   );
+diff --git a/node_modules/aperia-ds5/dist/list-toolbar-DL6F7uRQ.d.ts b/node_modules/aperia-ds5/dist/list-toolbar-DL6F7uRQ.d.ts
+index b2a2b5d..13a680d 100644
+--- a/node_modules/aperia-ds5/dist/list-toolbar-DL6F7uRQ.d.ts
++++ b/node_modules/aperia-ds5/dist/list-toolbar-DL6F7uRQ.d.ts
+@@ -94,6 +94,8 @@ type FilterField<Row = never> = {
+     id: string;
+     /** Title Case, as a column heading: "Current Product". */
+     label: string;
++    /** Titan patch: the heading the field sits under in the Column list, such as "Hierarchy"; grouped fields come first. */
++    group?: string;
+     type: FilterType;
+     /** An enum's choices. */
+     options?: FilterChoice[];
+diff --git a/node_modules/aperia-ds5/dist/list.d.ts b/node_modules/aperia-ds5/dist/list.d.ts
+index 0bc2b3f..52e6fd8 100644
+--- a/node_modules/aperia-ds5/dist/list.d.ts
++++ b/node_modules/aperia-ds5/dist/list.d.ts
+@@ -50,6 +50,8 @@ type FilterField<Row = never> = {
+     id: string;
+     /** Title Case, as a column heading: "Current Product". */
+     label: string;
++    /** Titan patch: the heading the field sits under in the Column list, such as "Hierarchy"; grouped fields come first. */
++    group?: string;
+     type: FilterType;
+     /** An enum's choices. */
+     options?: FilterChoice[];

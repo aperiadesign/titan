@@ -2,14 +2,12 @@
 
 import * as React from "react"
 
-import { Badge } from "aperia-ds5"
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "aperia-ds5"
 import type { SortField } from "aperia-ds5/list"
 import { HeaderSort, useHeadingSort } from "@/components/titan/heading-sort"
 import type { QueueSource } from "@/lib/data"
 import type { DqAssignment } from "@/lib/dq-assignments"
 import { ParameterCode } from "@/components/titan/parameter-help"
-import { ON_BADGE } from "@/components/titan/badges"
 
 /** A value with its grey second line, as every cell in the assignment tables shows it. */
 function Two({ main, sub }: { main: React.ReactNode; sub?: React.ReactNode }) {
@@ -33,7 +31,6 @@ const FILTER_SORT: SortField<Filter>[] = [
 /** The parameter columns, in the spec's terms (Mastercard Parameters): the parameter, named for the queue's source,
  * then its Parameter Indicator, Parameter Threshold, Parameter Setting and re-alert increment. */
 const parameterSort = (source: QueueSource): SortField<Parameter>[] => [
-  { value: "enabled", label: "Enabled", read: (p) => (p.enabled ? 0 : 1) },
   { value: "parameter", label: source === "Mastercard" ? "MC Parameter" : "VW Parameter", read: (p) => p.code },
   { value: "indicator", label: "Parameter Indicator", read: (p) => p.indicator },
   { value: "threshold", label: "Parameter Threshold", read: (p) => p.threshold?.value ?? "" },
@@ -71,7 +68,8 @@ export function FiltersTable({ filters }: { filters: DqAssignment["filters"] }) 
   )
 }
 
-/** The assignment's parameters, straight in their card, sorted from the headings. */
+/** The assignment's parameters, straight in their card, sorted from the headings. Only the parameters the assignment
+ * uses are listed, so there is no Enabled column (the doc's change requests; owner, 2026-12-21). */
 export function ParametersTable({ parameters, source }: { parameters: DqAssignment["parameters"]; source: QueueSource }) {
   const fields = React.useMemo(() => parameterSort(source), [source])
   const { sorted, head, sortControl } = useHeadingSort(parameters, fields)
@@ -81,7 +79,6 @@ export function ParametersTable({ parameters, source }: { parameters: DqAssignme
     <Table>
       <TableHeader>
         <TableRow>
-          {head("enabled", "w-[110px]")}
           {head("parameter", "w-[220px]")}
           {head("indicator", "w-[220px]")}
           {head("threshold", "w-[204px]")}
@@ -92,9 +89,6 @@ export function ParametersTable({ parameters, source }: { parameters: DqAssignme
       <TableBody>
         {sorted.map((p) => (
           <TableRow key={p.code}>
-            <TableCell>
-              {p.enabled ? <Badge className={ON_BADGE}>Yes</Badge> : <Badge variant="outline">No</Badge>}
-            </TableCell>
             <TableCell>
               <ParameterCode code={p.code} />
             </TableCell>

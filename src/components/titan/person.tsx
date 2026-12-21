@@ -3,7 +3,7 @@ import { initials } from "aperia-ds5/format"
 import { avatarColors } from "@/lib/avatar-colors"
 
 /**
- * A person as a grid value, such as Last Updated By: their small avatar, in their colour on every screen, and their
+ * A person as a grid value, such as Last Updated by: their small avatar, in their colour on every screen, and their
  * name. No one shows a muted "—" with no avatar.
  */
 export function PersonName({ name }: { name?: string }) {

@@ -17,7 +17,7 @@ const inter = Inter({ variable: "--font-inter", subsets: ["latin"] })
 // The feature comes first, so a narrow tab still shows it (scripts/page-titles.test.mjs checks).
 export const metadata: Metadata = {
   title: { default: "Aperia Risk", template: "%s · Aperia Risk" },
-  description: "Aperia Risk: Mastercard queues and alerted merchants. On the Ask Nanci platform.",
+  description: "Aperia Risk: Mastercard detection queues and alerted merchants. On the Ask Nanci platform.",
 }
 
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {

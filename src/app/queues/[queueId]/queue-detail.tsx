@@ -6,7 +6,7 @@ import { ExternalLink, Eye, Settings2 } from "lucide-react"
 
 import { Badge, Button, PageHeader, Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { AlertGrid, type StatusTab } from "@/components/titan/alert-grid"
-import { assignmentHref } from "@/components/titan/links"
+import { assignmentHref, openVisionWeb } from "@/components/titan/links"
 import { QueueSourceLogo } from "@/components/titan/vw-logo"
 import { QueueSummary } from "@/components/titan/queue-summary"
 import { ViewToolbar } from "@/components/titan/toolbar"
@@ -33,11 +33,11 @@ export function QueueDetail({ queueId }: { queueId: string }) {
         media={<QueueSourceLogo queue={queue} size="header" />}
         subtitle={
           workable ? (
-            `${queue.source} Queue`
+            `${queue.source} Detection Queue`
           ) : (
             // Why nothing here can be changed, quietly beside the queue's kind: a badge, with the way out on hover or focus.
             <span className="inline-flex items-center gap-2">
-              {queue.source} Queue
+              {queue.source} Detection Queue
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Badge
@@ -50,7 +50,7 @@ export function QueueDetail({ queueId }: { queueId: string }) {
                     View Only
                   </Badge>
                 </TooltipTrigger>
-                <TooltipContent side="right">Set dispositions for this queue&apos;s merchants in VisionWeb.</TooltipContent>
+                <TooltipContent side="right">Set dispositions for this detection queue&apos;s merchants in VisionWeb.</TooltipContent>
               </Tooltip>
             </span>
           )
@@ -61,14 +61,14 @@ export function QueueDetail({ queueId }: { queueId: string }) {
               <Link href={assignmentHref(queueId)}>
                 {/* The same icon as Queue Assignment on each row of Queues. */}
                 <Settings2 data-icon="inline-start" />
-                Queue Assignment
+                Detection Queue Assignment
               </Link>
             </Button>
             {!workable && (
               // A VisionWeb queue is worked in VisionWeb: the page's main action takes users there, last as the primary.
               // A demo link, as VW Risk Report on the merchant page is.
               <Button asChild>
-                <a href="#" onClick={(e) => e.preventDefault()} title="Opens this queue in VisionWeb">
+                <a href="#" onClick={openVisionWeb()} title="Opens this detection queue in VisionWeb in a new window">
                   Open in VisionWeb
                   <ExternalLink data-icon="inline-end" />
                 </a>

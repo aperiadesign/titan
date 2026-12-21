@@ -14,6 +14,7 @@ import { ReportDatePicker } from "@/components/titan/toolbar"
 import { QUEUES, alertsForQueue, type QueueSource } from "@/lib/data"
 import { summarize, useRows } from "@/lib/use-rows"
 import { Amount } from "@/components/titan/numbers"
+import { aToZ } from "@/lib/filter-order"
 
 type QueueRow = { id: string; name: string; source: QueueSource } & ReturnType<typeof summarize>
 
@@ -33,12 +34,12 @@ function QueueActions({ queue }: { queue: QueueRow }) {
       <Tooltip>
         <TooltipTrigger asChild>
           <Button variant="ghost" size="icon-sm" asChild>
-            <Link href={assignmentHref(queue.id)} aria-label={`Queue Assignment, ${queue.name}`}>
+            <Link href={assignmentHref(queue.id)} aria-label={`Detection Queue Assignment, ${queue.name}`}>
               <Settings2 />
             </Link>
           </Button>
         </TooltipTrigger>
-        <TooltipContent>Queue Assignment</TooltipContent>
+        <TooltipContent>Detection Queue Assignment</TooltipContent>
       </Tooltip>
       <DropdownMenu>
         <Tooltip>
@@ -64,7 +65,7 @@ function QueueActions({ queue }: { queue: QueueRow }) {
 const columns: ColumnDef<DataTableFeatures, QueueRow>[] = [
   {
     accessorKey: "name", meta: { cellClassName: "min-w-[250px]" },
-    header: "Queue",
+    header: "Detection Queue",
     // The queue's name opens its alerted merchants.
     cell: ({ row }) => <QueueLink queueId={row.original.id} />,
   },
@@ -92,7 +93,7 @@ const columns: ColumnDef<DataTableFeatures, QueueRow>[] = [
 ]
 
 const filterFields: FilterField<QueueRow>[] = [
-  { id: "name", label: "Queue", type: "text", read: (q) => q.name },
+  { id: "name", label: "Detection Queue", type: "text", read: (q) => q.name },
   { id: "source", label: "Source", type: "enum", options: [{ value: "Mastercard", text: "Mastercard" }, { value: "VisionWeb", text: "VisionWeb" }], read: (q) => q.source },
   { id: "total", label: "Alerted Merchants", type: "number", read: (q) => q.total },
   { id: "unworked", label: "Unworked", type: "number", read: (q) => q.unworked },
@@ -119,8 +120,8 @@ export default function QueueViewPage() {
       <DataTable
         columns={columns}
         data={data}
-        search={{ placeholder: "Search queues", column: "name" }}
-        filters={{ fields: filterFields }}
+        search={{ placeholder: "Search detection queues", column: "name" }}
+        filters={{ fields: aToZ(filterFields) }}
         // The standard Sort button, beside headings that sort the same one sort.
         sort
       />

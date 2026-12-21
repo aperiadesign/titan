@@ -85,6 +85,8 @@ interface TitanState {
   updateCase: (mid: string, id: string, draft: CaseDraft) => void
   /** Adds a comment to a case, from its pane. Comments never change once added, as in VisionWeb. */
   addCaseComment: (mid: string, id: string, body: string) => void
+  /** Deletes a case, made here or in VisionWeb, as the user's VisionWeb case permissions allow (canDeleteCase). */
+  deleteCase: (mid: string, id: string) => void
   /** The case open in the pane beside its merchant's page, if any. */
 
   /** The merchant and the detection queue whose DQ Details are open: the parameters that queue alerted on. */
@@ -283,6 +285,11 @@ export function TitanProvider({ children }: { children: React.ReactNode }) {
           ),
         }))
       },
+      deleteCase: (mid, id) => {
+        const gone = (cases[mid] ?? []).find((c) => c.id === id)
+        log(mid, { action: `deleted case ${id}.`, caseAction: "deleted case.", detail: gone?.title, caseId: id })
+        setCases((p) => ({ ...p, [mid]: (p[mid] ?? []).filter((c) => c.id !== id) }))
+      },
       addCaseComment: (mid, id, body) => {
         const now = formatDateTime(new Date())
         log(mid, { action: `added comment to case ${id}.`, caseAction: "added comment.", caseId: id })
@@ -316,3 +323,12 @@ export function useTitan() {
   if (!ctx) throw new Error("useTitan must be used inside TitanProvider")
   return ctx
 }
+
+/** The picked Report Date as Titan writes a day ("10/28/2026"): every screen's "today" reads it, so a past date shows its day. */
+export function useReportDay() {
+  const { reportDate } = useTitan()
+  return formatReportDay(reportDate)
+}
+
+export const formatReportDay = (d: Date) =>
+  `${String(d.getMonth() + 1).padStart(2, "0")}/${String(d.getDate()).padStart(2, "0")}/${d.getFullYear()}`

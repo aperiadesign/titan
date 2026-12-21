@@ -43,22 +43,22 @@ test("a case's sheet shows its page header's facts, from the one list, and Detai
   assert.match(sheet, /useCaseProperties\(mid, c\)[\s\S]*?<PageProperty\b/,
     "Show the case's facts at the top of its sheet as PageProperty items from useCaseProperties(mid, c), as its page header shows them")
   const details = src.slice(src.indexOf("export function CaseDetailsCard("), src.indexOf("\n}\n", src.indexOf("export function CaseDetailsCard(")))
-  for (const label of ["Case ID", "Status", "Outcome", "Priority", "Assigned To", "Follow-up"])
+  for (const label of ["Case ID", "Status", "Outcome", "Priority", "Assigned to", "Follow-up"])
     assert.doesNotMatch(details, new RegExp(`label="${label}"`),
       `Leave "${label}" out of CaseDetailsCard: it is one of the case's facts, shown above the cards on its page and in its sheet`)
 })
 
 // Who opened a case and when are its history, not a fact to act on: they sit last in Details, beside Last Updated, not in
 // the page header (owner, 2026-12-04).
-test("a case's Opened By and Opened On sit in its Details, before Last Updated, not among its facts", () => {
+test("a case's Opened by and Opened on sit in its Details, before Last Updated, not among its facts", () => {
   const props = properties(src)
-  for (const label of ["Opened By", "Opened On"])
+  for (const label of ["Opened by", "Opened on"])
     assert.doesNotMatch(props, new RegExp(`"${label}"`),
       `Leave "${label}" out of useCaseProperties: put it in CaseDetailsCard, before Last Updated, with the case's history`)
   const details = src.slice(src.indexOf("export function CaseDetailsCard("), src.indexOf("\n}\n", src.indexOf("export function CaseDetailsCard(")))
-  const order = ["Opened By", "Opened On", "Last Updated"].map((l) => details.indexOf(`label="${l}"`))
+  const order = ["Opened by", "Opened on", "Last Updated"].map((l) => details.indexOf(`label="${l}"`))
   assert.ok(order.every((i) => i >= 0) && order[0] < order[1] && order[1] < order[2],
-    "List Opened By, Opened On, then Last Updated as the last rows of CaseDetailsCard, so a case's history reads in order")
+    "List Opened by, Opened on, then Last Updated as the last rows of CaseDetailsCard, so a case's history reads in order")
 })
 
 // In the sheet, a wrapping row of facts left Follow-up alone on a second line (owner, 2026-12-04): the sheet lays them out

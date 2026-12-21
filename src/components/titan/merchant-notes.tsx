@@ -9,8 +9,19 @@ import { Card, CardContent, CardHeader, CardTitle, Tabs, TabsList, TabsTrigger }
 import { Empty, EmptyHeader, EmptyMedia, EmptyTitle } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "aperia-ds5"
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "aperia-ds5"
 import { CURRENT_USER, getQueue, type Activity, type Note } from "@/lib/data"
 import { useTitan } from "@/lib/store"
+import { canChangeNote } from "@/lib/cases"
 import { QueueSourceLogo } from "./vw-logo"
 import { AuthorItem, AuthorList } from "./author-item"
 
@@ -20,7 +31,9 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
   const { updateNote, deleteNote } = useTitan()
   const [editing, setEditing] = React.useState(false)
   const [draft, setDraft] = React.useState(note.body)
-  const editable = note.author === CURRENT_USER.name && note.source === "Titan"
+  const [confirming, setConfirming] = React.useState(false)
+  // Made here or in VisionWeb alike: the user's VisionWeb permissions decide (canChangeNote).
+  const editable = canChangeNote(note, CURRENT_USER.name)
 
   return (
     <AuthorItem
@@ -29,7 +42,8 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
       time={note.dateTime}
       source={note.source === "VisionWeb" ? "VisionWeb" : "Aperia Risk"}
       actions={editable && !editing && (
-          // One More Actions menu, so the name and time keep the column's width.
+          <>
+          {/* One More Actions menu, so the name and time keep the column's width. */}
           <DropdownMenu>
             <Tooltip>
               <TooltipTrigger asChild>
@@ -45,17 +59,34 @@ function NoteItem({ mid, note }: { mid: string; note: Note }) {
               <DropdownMenuItem onSelect={() => setEditing(true)}>
                 <Pencil /> Edit Note
               </DropdownMenuItem>
-              <DropdownMenuItem
-                variant="destructive"
-                onSelect={() => {
-                  deleteNote(mid, note.id)
-                  toast.success("Note deleted.")
-                }}
-              >
+              {/* Every delete is confirmed (aperia-ds5 Confirmations and Delete). */}
+              <DropdownMenuItem variant="destructive" onSelect={() => setConfirming(true)}>
                 <Trash2 /> Delete Note
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {/* Opens over the page, from Delete Note. */}
+          <AlertDialog open={confirming} onOpenChange={setConfirming}>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Confirm Delete Note</AlertDialogTitle>
+                <AlertDialogDescription>This permanently deletes the note from Aperia Risk and VisionWeb.</AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>Cancel</AlertDialogCancel>
+                <AlertDialogAction
+                  variant="destructive"
+                  onClick={() => {
+                    deleteNote(mid, note.id)
+                    toast.success("Note deleted.")
+                  }}
+                >
+                  Delete
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
+          </>
       )}
     >
         {editing ? (

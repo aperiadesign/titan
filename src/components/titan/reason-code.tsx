@@ -24,12 +24,14 @@ export const reasonPattern = (code: string) => MC_REASON_CODES[code]?.pattern ??
  * button every cell that opens something in place uses (Queues, Parameters, Dispositions). It opens the code and its
  * type as the heading, then Mastercard's description.
  */
-export function ReasonPattern({ code }: { code: string }) {
+export function ReasonPattern({ code, stacked = false }: { code: string; stacked?: boolean }) {
   const reason = MC_REASON_CODES[code]
   if (!reason) return <span className="text-muted-foreground">—</span>
   return (
-    <span className="inline-flex min-w-0 items-center gap-2">
-      <span className="truncate">{reason.pattern}</span>
+    // Stacked where there is room for the whole pattern, such as under the MC Score (owner, 2026-12-18): the pattern in
+    // full, the code button under it. In a grid cell they share one line and the pattern is cut short.
+    <span className={stacked ? "flex flex-col items-start gap-1.5" : "inline-flex min-w-0 items-center gap-2"}>
+      <span className={stacked ? undefined : "truncate"}>{reason.pattern}</span>
       <Popover>
         <PopoverTrigger asChild>
           <Button variant="outline" size="sm" aria-label={`${code}, Mastercard's description`}>

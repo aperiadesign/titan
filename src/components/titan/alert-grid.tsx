@@ -21,9 +21,9 @@ import type { FilterField } from "aperia-ds5/list"
 import { cn } from "@/lib/utils"
 import {
   PARAM_ORDER,
-  REPORT_DATE,
   alertKind,
   getQueue,
+  isWorkable,
   mcBand,
   minutesOf,
   DISPOSITIONS,
@@ -31,6 +31,7 @@ import {
   formatSigned,
   latestReasonCode,
   MC_REASON_CODES,
+  MERCHANTS,
   FRAUD_PATTERNS,
   GENUINE_PATTERNS,
   vwActualFor,
@@ -44,13 +45,13 @@ import {
   type WorkStatus,
 } from "@/lib/data"
 import { columnById, columnsForScope, lockedColumns, type ColumnDef, type ColumnId, type Row, type ViewScope } from "@/lib/columns"
-import { useTitan } from "@/lib/store"
+import { useReportDay, useTitan } from "@/lib/store"
 import { CountBadge, McBandBadge, STATUS_LABEL } from "./badges"
-import { WorkStatusBadge } from "./work-actions"
-import { CountButton, DqDetailsLink, countOf, reportHref } from "./links"
+import { RowWorkMenu, WorkStatusBadge } from "./work-actions"
+import { CountButton, DqDetailsLink, actionsColumn, countOf, reportHref } from "./links"
 import { McLogo } from "./mc-logo"
 import { SourceLogo, VwLogo } from "./vw-logo"
-import { HelpMark, ParameterCode } from "./parameter-help"
+import { HelpMark, ParameterCode, parameterLabel } from "./parameter-help"
 import {
   jumpBreakdown,
   netAmountDeltaBreakdown,
@@ -62,6 +63,7 @@ import {
 import { Amount, Signed } from "./numbers"
 import { PersonName } from "./person"
 import { ReasonPattern } from "./reason-code"
+import { aToZ } from "@/lib/filter-order"
 
 export type StatusTab = "all" | WorkStatus
 
@@ -161,6 +163,8 @@ function sortValue(row: Row, id: ColumnId): string | number {
       return row.dispositions?.join(", ") ?? ""
     case "assignee":
       return row.assignee ?? ""
+    case "lockedBy":
+      return lockHolder(row)
     case "mid":
       return m.mid
     case "merchantName":
@@ -169,6 +173,12 @@ function sortValue(row: Row, id: ColumnId): string | number {
       return (row.alerts ?? [a]).length
     case "mcc":
       return m.mcc
+    case "iso":
+      return m.iso
+    case "subIso":
+      return m.subIso
+    case "agent":
+      return m.agent
     case "violated":
       return violatedOf(row).join(",")
     case "vwAlerts":
@@ -284,11 +294,11 @@ function QueueCount({ row }: { row: Row }) {
   return (
     <Popover>
       <PopoverTrigger asChild>
-        <CountButton count={all.length} one="Queue" many="Queues" aria-label={`${countOf(all.length, "queue", "queues")}, ${row.merchant.name}`} />
+        <CountButton count={all.length} one="Detection Queue" many="Detection Queues" aria-label={`${countOf(all.length, "detection queue", "detection queues")}, ${row.merchant.name}`} />
       </PopoverTrigger>
       <PopoverContent align="end" className={POPUP_WIDTH}>
         <PopupTitle>
-          {all.length} {all.length === 1 ? "Queue" : "Queues"}
+          {all.length} {all.length === 1 ? "Detection Queue" : "Detection Queues"}
         </PopupTitle>
         {/* Only the queues, by system as the Parameters popup is: each one's name, opening the queue. The section carries
             the system's mark, so the rows do not repeat it. */}
@@ -386,7 +396,7 @@ function ParameterList({ sections }: { sections: { source: QueueSource; items: P
           <SourceSection key={s.source} source={s.source}>
             {s.items.map((p, i) => (
               <li key={p.code} className={sectionRow(i, "flex items-baseline justify-between gap-4")}>
-                {/* The code only, so a long name never crowds the row: the name and definition are on the help mark. */}
+                {/* The code and name; the definition is on the help mark. */}
                 <ParameterCode code={p.code} />
                 <span className="shrink-0 tabular-nums">{p.detail ?? p.value}</span>
               </li>
@@ -412,7 +422,7 @@ function PartialHistory({ merchant, queueId }: { merchant: Merchant; queueId: st
         <ul>
           {short.map((p) => (
             <li key={p.code}>
-              {p.code} {p.setting}: {p.covered} of {p.days} days covered
+              {parameterLabel(p.code)}, {p.setting}: {p.covered} of {p.days} days covered
             </li>
           ))}
         </ul>
@@ -445,6 +455,7 @@ function WithBreakdown({ title, merchant, lines, children }: { title: string; me
 }
 
 function Cell({ row, col }: { row: Row; col: ColumnDef }) {
+  const reportDay = useReportDay()
   const { merchant: m, alert: a } = row
   // A merchant opens under the page it is listed on: under the queue on a queue's page, so the sidebar stays on Queues.
   const queueId = queueOfPath(usePathname())
@@ -457,11 +468,13 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
       return <Dispositions list={row.dispositions} label={m.name} />
     case "assignee":
       return <PersonName name={row.assignee} />
+    case "lockedBy":
+      return <PersonName name={lockHolder(row) || undefined} />
     case "mid":
       return <span className="tabular-nums">{m.mid}</span>
     case "merchantName":
       return (
-        <RecordLink asChild>
+        <RecordLink asChild className="max-w-60" title={m.name}>
           <Link href={merchantHref(m.mid, queueId)}>{m.name}</Link>
         </RecordLink>
       )
@@ -535,11 +548,17 @@ function Cell({ row, col }: { row: Row; col: ColumnDef }) {
       return alertKind(a)
     case "alertTime":
       // The latest alert (a merchant row's alert is its latest); each queue's time is in the Queues popup.
-      return `${REPORT_DATE} ${a.time}`
+      return `${reportDay} ${a.time}`
     case "avgNetTicket":
       return <Amount value={m.avgNetTicket} />
     case "dbaName":
       return m.dba
+    case "iso":
+      return m.iso
+    case "subIso":
+      return m.subIso
+    case "agent":
+      return m.agent
     case "daysSinceBoarding":
       return m.daysSinceBoarding.toLocaleString()
     case "feedHealth":
@@ -575,7 +594,10 @@ const MC_PARAMETER_COLUMNS: ColumnId[] = ["violated", "mcBand", "scoreDelta", "n
  * The columns a queue's grid leaves out, as a queue alerts on one system's parameters only: a Mastercard queue shows no
  * VW Parameters, and a VisionWeb queue no Mastercard parameters or their Actual Indicators.
  */
-const notInQueue = (workable: boolean): ColumnId[] => (workable ? ["vwAlerts"] : MC_PARAMETER_COLUMNS)
+/** Whether Titan works the row's merchant: it has a Mastercard alert. One only VisionWeb alerted on is worked there. */
+const worksInTitan = (row: Row) => (row.alerts ?? [row.alert]).some((a) => isWorkable(getQueue(a.queueId)))
+
+const notInQueue = (workable: boolean): ColumnId[] => (workable ? ["vwAlerts"] : [...MC_PARAMETER_COLUMNS, "lockedBy"])
 
 /**
  * The columns the grid holds in this scope. Every one a filter reaches is a column users can show (owner, 2026-12-10):
@@ -587,7 +609,7 @@ const gridColumns = (scope: ViewScope, workable: boolean) => {
 }
 
 /** One filter field per column the grid holds (shown or hidden in the current view). */
-function filterFields(scope: ViewScope, workable: boolean, people: string[]): FilterField<Row>[] {
+function filterFields(scope: ViewScope, workable: boolean, people: string[], holders: string[]): FilterField<Row>[] {
   return gridColumns(scope, workable).map((c): FilterField<Row> => {
     const label = c.label
     switch (c.id) {
@@ -598,11 +620,22 @@ function filterFields(scope: ViewScope, workable: boolean, people: string[]): Fi
       case "assignee":
         // Picked from a list, as the people who work merchants are a known few.
         return { id: c.id, label, type: "enum", options: choices(people), read: (r) => r.assignee ?? "" }
+      case "lockedBy":
+        // Everyone who holds a merchant, A–Z: pick yourself for your own work.
+        return { id: c.id, label, type: "enum", options: choices(holders), read: lockHolder }
       case "partialHistory":
         return { id: c.id, label, type: "enum", options: choices(["Yes", "No"]), read: (r) => sortValue(r, c.id) as string }
       case "mcc":
         // Typed text, matching the code or its description.
         return { id: c.id, label, type: "text", read: (r) => mccText(r.merchant) }
+      case "iso":
+      case "subIso":
+      case "agent": {
+        // Picked from a list: a client's hierarchy is a known set. Under Hierarchy, first in the Column list (owner,
+        // 2026-12-21; the Column list's groups and search are Titan's patch of aperia-ds5, patches/).
+        const level = c.id
+        return { id: level, label, group: "Hierarchy", type: "enum", options: choices(hierarchyValues(level)), read: (r) => r.merchant[level] }
+      }
       case "reasonCode":
         // Picked by pattern, as the sheet asks: one choice covers the pattern's code in every merchant group.
         return { id: c.id, label, type: "enum", options: choices([...FRAUD_PATTERNS, ...GENUINE_PATTERNS]), read: (r) => MC_REASON_CODES[latestReasonCode(r.merchant)]?.pattern ?? "" }
@@ -612,11 +645,11 @@ function filterFields(scope: ViewScope, workable: boolean, people: string[]): Fi
         // Typed text: new detection queues keep arriving, so the filter is not a fixed list.
         return { id: c.id, label, type: "text", read: (r) => (r.alerts ?? [r.alert]).map((a) => getQueue(a.queueId)?.name ?? "").join(" · ") }
       case "violated":
-        return { id: c.id, label, type: "enum", options: choices(PARAM_ORDER), read: (r) => violatedOf(r) }
+        return { id: c.id, label, type: "enum", options: paramChoices(PARAM_ORDER), read: (r) => violatedOf(r) }
       case "alertRealert":
         return { id: c.id, label, type: "enum", options: choices(["Alert", "Re-Alert"]), read: (r) => (r.alerts ? bySource(r).map(groupKind) : alertKind(r.alert)) }
       case "parameters":
-        return { id: c.id, label, type: "enum", options: [...choices(PARAM_ORDER), ...vwChoices()], read: allParams }
+        return { id: c.id, label, type: "enum", options: [...paramChoices(PARAM_ORDER), ...vwChoices()], read: allParams }
       case "vwAlerts":
         return { id: c.id, label, type: "enum", options: vwChoices(), read: (r) => vwOf(r) }
       default:
@@ -627,7 +660,15 @@ function filterFields(scope: ViewScope, workable: boolean, people: string[]): Fi
   })
 }
 
-const vwChoices = () => Object.keys(VW_PARAMETERS).map((v) => ({ value: v, text: `${v} · ${VW_PARAMETERS[v].name}` }))
+/** Every ISO, Sub-ISO or Agent the merchants have, A–Z. */
+const hierarchyValues = (level: "iso" | "subIso" | "agent") => [...new Set(MERCHANTS.map((m) => m[level]))].sort()
+
+/** Who holds the row's merchant in WIP, in Titan; blank for any other row. */
+const lockHolder = (r: Row) => (r.status === "wip" && worksInTitan(r) ? (r.assignee ?? "") : "")
+
+/** Parameter options for a filter, each as "code · name", as the parameter shows everywhere. */
+const paramChoices = (codes: readonly string[]) => codes.map((v) => ({ value: v, text: parameterLabel(v) }))
+const vwChoices = () => paramChoices(Object.keys(VW_PARAMETERS))
 
 const compare = (x: string | number, y: string | number) =>
   typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y), "en", { numeric: true })
@@ -647,6 +688,62 @@ function tableColumn(col: ColumnDef, field: FilterField<Row>): TableColumn<DataT
     meta: { align: col.align === "right" ? "right" : undefined, cellClassName: col.minWidth },
     cell: ({ row }) => <Cell row={row.original} col={col} />,
   }
+}
+
+/** The columns that stay put at the left, by place: Work Status (1st) and Merchant Name (3rd), the locked columns that
+ *  say whose row it is (owner, 2026-12-18). MID, between them, shows at rest and slides under Merchant Name. */
+const FROZEN_AT = [1, 3]
+/** The room the rest of the grid keeps beside them; narrower, nothing freezes, so a phone still scrolls the grid. */
+const FROZEN_ROOM = 320
+
+/**
+ * Work Status and Merchant Name, frozen at the left while the rest scroll under them, so each row keeps its merchant
+ * and its work status in view (the doc's change requests; owner, 2026-12-18). aperia-ds5 pins only at the right end, so
+ * Titan freezes them, as it freezes the headings: by place, headings and cells alike, from the grid's wrapper. Each
+ * takes its row's fill, as aperia-ds5's pinned column does, and Merchant Name a divider on its right while columns
+ * scroll under it.
+ */
+const FROZEN = [
+  "[&[data-freeze]_tr>:is(:nth-child(1),:nth-child(3))]:sticky [&[data-freeze]_tr>:is(:nth-child(1),:nth-child(3))]:z-1 [&[data-freeze]_tr>:is(:nth-child(1),:nth-child(3))]:bg-card",
+  "[&[data-freeze]_tr>:nth-child(1)]:left-0 [&[data-freeze]_tr>:nth-child(3)]:left-(--frozen-left)",
+  "[@media(hover:hover)]:[&[data-freeze]_tbody_tr:hover>:is(:nth-child(1),:nth-child(3))]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]",
+  "[&[data-freeze]_tbody_tr:has([aria-expanded=true])>:is(:nth-child(1),:nth-child(3))]:bg-[color-mix(in_oklab,var(--muted)_50%,var(--card))]",
+  "[&[data-scrolled-left]_tr>:nth-child(3)]:after:absolute [&[data-scrolled-left]_tr>:nth-child(3)]:after:inset-y-0 [&[data-scrolled-left]_tr>:nth-child(3)]:after:right-0 [&[data-scrolled-left]_tr>:nth-child(3)]:after:w-px [&[data-scrolled-left]_tr>:nth-child(3)]:after:bg-border",
+].join(" ")
+
+/**
+ * Measures the frozen columns, sets where Merchant Name sticks (--frozen-left), and freezes them only while the grid
+ * has room beside them (data-freeze); marks when columns scroll under them (data-scrolled-left), for their divider.
+ */
+function useFrozenColumns(on: boolean, deps: unknown[]) {
+  const ref = React.useRef<HTMLDivElement>(null)
+  React.useLayoutEffect(() => {
+    const root = ref.current
+    const box = root?.querySelector<HTMLElement>("[data-slot=table-container]")
+    if (!on || !root || !box) return
+    const measure = () => {
+      const row = [...(root.querySelector("thead tr")?.children ?? [])] as HTMLElement[]
+      const heads = FROZEN_AT.map((n) => row[n - 1]).filter(Boolean)
+      const widths = heads.map((h) => h.offsetWidth)
+      // Merchant Name sticks right after Work Status.
+      root.style.setProperty("--frozen-left", `${widths[0] ?? 0}px`)
+      const total = widths.reduce((a, b) => a + b, 0)
+      root.toggleAttribute("data-freeze", heads.length === FROZEN_AT.length && box.clientWidth >= total + FROZEN_ROOM)
+      root.toggleAttribute("data-scrolled-left", root.hasAttribute("data-freeze") && box.scrollLeft > 0)
+    }
+    measure()
+    const resized = new ResizeObserver(measure)
+    resized.observe(box)
+    box.addEventListener("scroll", measure, { passive: true })
+    return () => {
+      resized.disconnect()
+      box.removeEventListener("scroll", measure)
+      root.removeAttribute("data-freeze")
+      root.removeAttribute("data-scrolled-left")
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on, ...deps])
+  return ref
 }
 
 const TABS: [StatusTab, string][] = [
@@ -674,12 +771,14 @@ export function AlertGrid({
   const state = viewState[scope]
   const view = state.views.find((v) => v.id === state.activeId) ?? state.views[0]
 
-  // The status tabs are a queue's: its merchants to work through. Alerted Merchants shows each merchant's status as a column.
+  // The status tabs: the merchants to work through, by status, on a queue's grid and Alerted Merchants alike.
   const queueLevel = scope === "queue"
   const [tab, setTab] = React.useState<StatusTab>(initialTab)
-  // Last Updated By's choices: everyone who holds or worked a merchant in the grid, A–Z.
+  // Last Updated by's choices: everyone who holds or worked a merchant in the grid, A–Z.
   const people = React.useMemo(() => [...new Set(rows.map((r) => r.assignee).filter((n): n is string => !!n))].sort(), [rows])
-  const fields = React.useMemo(() => filterFields(scope, workable, people), [scope, workable, people])
+  // Locked by's choices: everyone who holds a merchant in WIP in Titan, A–Z.
+  const holders = React.useMemo(() => [...new Set(rows.map(lockHolder).filter(Boolean))].sort(), [rows])
+  const fields = React.useMemo(() => filterFields(scope, workable, people, holders), [scope, workable, people, holders])
 
   // Every column the grid holds, in Edit View's order: the locked columns, the view's columns (shown or not), then the
   // filter-only ones. Only the locked and the view's shown columns show.
@@ -693,20 +792,25 @@ export function AlertGrid({
       ...held.map((c) => c.id),
     ].filter((id, i, all) => ids.has(id) && all.indexOf(id) === i)
     const shown = new Set([...lockedColumns(scope).map((c) => c.id), ...(viewColumns ?? []).filter((c) => c.visible).map((c) => c.id)])
+    const titan = ordered.map((id) => tableColumn(columnById(id), fields.find((f) => f.id === id)!))
     return {
-      columns: ordered.map((id) => tableColumn(columnById(id), fields.find((f) => f.id === id)!)),
+      // Alerted Merchants is worked from its list (owner, 2026-12-18): one row per merchant, so a row's actions are
+      // Merchant Details' own, for the merchant as a whole, in its More actions menu. A merchant only VisionWeb alerted on is worked there, so it
+      // has none. Not on a detection queue's grid: there a row reads as that queue's alert alone (held for the doc).
+      columns: queueLevel ? titan : [...titan, actionsColumn<Row>((row) => (worksInTitan(row) ? <RowWorkMenu mid={row.merchant.mid} name={row.merchant.name} /> : null))],
       visibility: Object.fromEntries(ordered.map((id) => [id, shown.has(id)])),
     }
-  }, [scope, workable, viewColumns, fields])
+  }, [scope, workable, viewColumns, fields, queueLevel])
 
-  const counts = {
-    all: rows.length,
-    unworked: rows.filter((r) => r.status === "unworked").length,
-    wip: rows.filter((r) => r.status === "wip").length,
-    worked: rows.filter((r) => r.status === "worked").length,
-  }
   // The unified grid (every queue) has one row per merchant; a queue's grid has one row per merchant in that queue.
   const base = React.useMemo(() => (queueLevel ? rows : byMerchant(rows, merchantWork)), [queueLevel, rows, merchantWork])
+  // Counted by row: by merchant on Alerted Merchants.
+  const counts = {
+    all: base.length,
+    unworked: base.filter((r) => r.status === "unworked").length,
+    wip: base.filter((r) => r.status === "wip").length,
+    worked: base.filter((r) => r.status === "worked").length,
+  }
   const data = tab === "all" ? base : base.filter((r) => r.status === tab)
 
   // Built from DataTable's parts, laid out as DataTable lays them out, so the grid can hold columns it does not show.
@@ -720,28 +824,29 @@ export function AlertGrid({
   }
   const sortFields = dataTableSortFields(table)
 
+  // Both grids (owner, 2026-12-18): Alerted Merchants is worked from its ⋯ at the far right too.
+  const frozen = useFrozenColumns(true, [columns, visibilityKey, data])
+
   return (
-    <div data-slot="data-table" className="w-full">
+    <div ref={frozen} data-slot="data-table" className={cn("w-full", FROZEN)}>
       {/* Always shown, unlike DataTable's: a status tab with no rows keeps its tabs, search and filters. */}
       <DataTableToolbar
         table={table}
         search={{ placeholder: "Search MID or merchant name" }}
-        filters={{ fields }}
+        filters={{ fields: aToZ(fields) }}
         // The standard Sort button, beside headings that sort the same one sort.
         sort={sortFields}
       >
-        {queueLevel && (
-          <Tabs value={tab} onValueChange={(v) => setTab(v as StatusTab)}>
-            <TabsList>
-              {TABS.map(([value, label]) => (
-                <TabsTrigger key={value} value={value} className="gap-1.5">
-                  {label}
-                  <CountBadge count={counts[value]} active={tab === value} />
-                </TabsTrigger>
-              ))}
-            </TabsList>
-          </Tabs>
-        )}
+        <Tabs value={tab} onValueChange={(v) => setTab(v as StatusTab)}>
+          <TabsList>
+            {TABS.map(([value, label]) => (
+              <TabsTrigger key={value} value={value} className="gap-1.5">
+                {label}
+                <CountBadge count={counts[value]} active={tab === value} />
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
       </DataTableToolbar>
       <DataTableContent table={table} sort={sortFields} footer={<DataTablePagination table={table} />} />
     </div>

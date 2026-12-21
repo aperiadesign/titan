@@ -1,6 +1,6 @@
-// Alert History's range scopes the list, it does not filter it (owner, 2026-12-07, with aperia-ds5): in the toolbar
-// beside Filter it read as a filter. It sits at the end of the Alerts card's tabs row while History is open, and takes a
-// full-width row under the tabs below md.
+// Parameter Violation History's period scopes the list, it does not filter it (owner, 2026-12-07, with aperia-ds5): in
+// the toolbar beside Filter it read as a filter. Since the Violated Parameters tab went (2026-12-18), it sits in the
+// card's header beside its title.
 
 import { test } from "node:test"
 import assert from "node:assert/strict"
@@ -17,10 +17,15 @@ test("the range is not in Alert History's toolbar", () => {
     "Keep the alerts grid's DataTableToolbar free of the app's own controls; a scope control goes on the row that heads the list.")
 })
 
-test("the range sits at the end of the Alerts card's tabs row, with History only", () => {
+test("the period sits in the Parameter Violation History card's header", () => {
   const src = read("src/app/merchants/[mid]/merchant-detail.tsx")
-  assert.match(src, /<\/Tabs>\s*\{tab === "history" && <RangeSelect value=\{range\} onChange=\{setRange\} className="max-md:w-full" \/>\}/,
-    'Render {tab === "history" && <RangeSelect … className="max-md:w-full" />} right after the Alerts card\'s Tabs, so the range shows with History only, full width on a phone.')
-  assert.match(src, /<AlertHistory merchant=\{merchant\} range=\{range\} \/>/,
-    "Pass the card's range to AlertHistory, so the tabs row's range scopes its list.")
+  assert.match(src, /<CardTitle>Parameter Violation History<\/CardTitle>\s*<CardAction[^>]*>\s*<PeriodSelect value=\{period\} onChange=\{setPeriod\} \/>/,
+    "Put <PeriodSelect value={period} onChange={setPeriod} /> in the card's CardAction, beside its title: a period scopes the list, so it heads it, never in a toolbar.")
+  assert.match(src, /<ViolationHistory key=\{period\} merchant=\{merchant\} period=\{period\} \/>/,
+    "Pass the card's period to ViolationHistory, keyed by it so a new period starts on page 1.")
+})
+
+test("Parameter Violation History opens on one day", () => {
+  const src = read("src/app/merchants/[mid]/merchant-detail.tsx")
+  assert.match(src, /React\.useState<Period>\("1"\)/, 'Open the period on "1": the Report Date only (the doc\'s change requests).')
 })

@@ -48,7 +48,7 @@ function Section({ title, table, children }: { title: string; table?: boolean; c
 }
 
 /** The tab title: the feature, Queue Assignment. */
-export const metadata: Metadata = { title: "Queue Assignment" }
+export const metadata: Metadata = { title: "Detection Queue Assignment" }
 
 /** A queue's Queue Assignment, its settings: read only, exactly what the assignment's DMN upload defines (Aperia sets
  * it up; no one edits it here), or for a VisionWeb queue what VisionWeb sets. */
@@ -64,7 +64,7 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
     <>
       {/* The queue's settings: the title names the page, and its first property names the queue (Titan has no breadcrumb). */}
       <PageHeader
-        title="Queue Assignment"
+        title="Detection Queue Assignment"
         actions={
           // Back to the queue's merchants, named for the page it opens, as the queue's page has Queue Assignment; the sidebar's Alerted Merchants icon.
           <Button variant="outline" asChild>
@@ -75,7 +75,7 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
           </Button>
         }
         properties={[
-          ["Queue", queue.name],
+          ["Detection Queue", queue.name],
           ["Status", <Badge key="status" className={ON_BADGE}>{a.status}</Badge>],
           // A plain count: Alerted Merchants, in the actions, opens them (one place for each action).
           ["Alerted Merchants", <span key="alerted" className="tabular-nums">{alertsForQueue(queueId).length}</span>],
@@ -85,24 +85,28 @@ export default async function DqAssignmentPage({ params }: { params: Promise<{ q
       <Section title="Assignment Information">
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
           <Field label="Assignment ID">{a.assignmentId}</Field>
-          <Field label="Queue Type">{a.queueType}</Field>
+          <Field label="Detection Queue Type">{a.queueType}</Field>
           <Field label="Start Date">{a.startDate}</Field>
           <Field label="Expiration Date">{a.expirationDate}</Field>
+          <Field label="Version">{a.version}</Field>
+          {/* The latest upload (the doc's change requests; owner, 2026-12-21): only Titan's assignments are uploaded. */}
+          {a.uploadedOn && <Field label="Uploaded on">{a.uploadedOn}</Field>}
+          {a.approvedBy && <Field label="Approved by">{a.approvedBy}</Field>}
         </div>
       </Section>
 
-      <Section title="Queue Assignment Filters" table>
+      <Section title="Detection Queue Assignment Filters" table>
         <FiltersTable filters={a.filters} />
       </Section>
 
       <Section title={mastercard ? "MC Parameters" : "VW Parameters"} table>
-        <ParametersTable parameters={a.parameters} source={queue.source} />
+        <ParametersTable parameters={enabled} source={queue.source} />
       </Section>
 
       <Section title="Match Logic">
         <div className="grid grid-cols-2 gap-x-6 gap-y-4 md:grid-cols-4">
           <Field label="Match Logic">{a.matchLogic}</Field>
-          <Field label="Rule" className="md:col-span-3">Alert when any one enabled {mastercard ? "MC" : "VW"} parameter meets its Parameter Indicator ({enabled.map((p) => p.code).join(", ")})</Field>
+          <Field label="Rule" className="md:col-span-3">Alert when any one {mastercard ? "MC" : "VW"} parameter meets its Parameter Indicator ({enabled.map((p) => p.code).join(", ")})</Field>
         </div>
       </Section>
     </>
