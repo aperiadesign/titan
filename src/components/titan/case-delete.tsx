@@ -38,7 +38,7 @@ export function DeleteCaseButton({ mid, c, onDeleted }: { mid: string; c: RiskCa
       <AlertDialogContent>
         <AlertDialogHeader>
           <AlertDialogTitle>Confirm Delete Case</AlertDialogTitle>
-          <AlertDialogDescription>This permanently deletes case {c.id} from Aperia Risk and VisionWeb.</AlertDialogDescription>
+          <AlertDialogDescription>This permanently deletes case {c.id} from Titan Risk and VisionWeb.</AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>

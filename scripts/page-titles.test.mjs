@@ -1,4 +1,4 @@
-// Every tab title is short: the feature, then the app, such as "Alerted Merchants · Aperia Risk". A record's name (a
+// Every tab title is short: the feature, then the app, such as "Alerted Merchants · Titan Risk". A record's name (a
 // queue's, a merchant's) never goes in it. Read from the source, so it runs without the app.
 
 import { test } from "node:test"
@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url"
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
 const APP = path.join(ROOT, "src/app")
-const TEMPLATE = 'template: "%s · Aperia Risk"'
+const TEMPLATE = 'template: "%s · Titan Risk"'
 
 function files(dir, name) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((e) => {
@@ -49,7 +49,7 @@ test("a tab title is a fixed feature name, never a record's name", () => {
     'Keep the tab title short: the feature only, such as "Queues", not a queue\'s or a merchant\'s name. Use a fixed metadata title, no generateMetadata')
 })
 
-test("every layout that sets a title keeps the template, so pages under it still end in Aperia Risk", () => {
+test("every layout that sets a title keeps the template, so pages under it still end in Titan Risk", () => {
   const broken = files(APP, "layout.tsx")
     .filter((f) => setsTitle(read(f)) && !read(f).includes(TEMPLATE))
     .map(rel)
