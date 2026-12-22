@@ -1,6 +1,6 @@
 // The merchant page's MVP requirement (owner, 2026-12-07): Merchant Information labels the risk level "Mastercard Risk
-// Level". Every parameter follows the parameter pattern (owner, 2026-12-08): its code, then a help mark whose tooltip
-// holds its name and definition; Violated Parameters no longer shows the name inline.
+// Level". Every parameter follows the parameter pattern (owner, 2026-12-18, from the MVP change requests): its code, a
+// middle dot and its name as text, then a help mark whose tooltip holds its definition, as the code alone means nothing to most users.
 
 import { test } from "node:test"
 import assert from "node:assert/strict"
@@ -9,19 +9,18 @@ import path from "node:path"
 
 const read = (file) => fs.readFileSync(path.join(import.meta.dirname, "..", file), "utf8")
 
-test("Violated Parameters follows the parameter pattern", () => {
-  const src = read("src/components/titan/alert-activity.tsx")
-  const body = src.slice(src.indexOf("export function ViolatedParameters"), src.indexOf("export function", src.indexOf("export function ViolatedParameters") + 1))
-  assert.match(body, /<ParameterCode code=\{p\.code\} \/>/,
-    "In ViolatedParameters, render the parameter cell as <ParameterCode code={p.code} />: the code, then the help mark with the name and definition in its tooltip (owner, 2026-12-08).")
+test("ParameterCode shows code · name, then the help mark", () => {
+  const src = read("src/components/titan/parameter-help.tsx")
+  assert.match(src, /name \? `\$\{code\} · \$\{name\}` : code/,
+    'parameterLabel writes a parameter as "code · name", as VisionWeb\'s parameters read (owner, 2026-12-18).')
+  assert.match(src, /<span>\{parameterLabel\(code\)\}<\/span>\s*<ParameterHelp code=\{code\} \/>/,
+    "ParameterCode renders parameterLabel(code), then <ParameterHelp code={code} />.")
 })
 
-test("ParameterCode shows the code, then the help mark, never the name inline", () => {
-  const src = read("src/components/titan/parameter-help.tsx")
-  assert.doesNotMatch(src, /\bnamed\b/,
-    "Keep ParameterCode to the parameter pattern: the code, then the help mark. The name and definition go in the tooltip only (owner, 2026-12-08).")
-  assert.match(src, /\{code\}\s*<ParameterHelp code=\{code\} \/>/,
-    "ParameterCode renders {code} then <ParameterHelp code={code} />.")
+test("Parameter filters list each option as code · name", () => {
+  const src = read("src/components/titan/alert-grid.tsx")
+  assert.doesNotMatch(src, /options: (\[\.\.\.)?choices\(PARAM_ORDER\)/,
+    "Give parameter filters paramChoices(PARAM_ORDER), so P#C options read \"P#C2 · MC Score Increase vs. Baseline\", not the code alone.")
 })
 
 test("Merchant Information labels the risk level Mastercard Risk Level", () => {
@@ -31,12 +30,9 @@ test("Merchant Information labels the risk level Mastercard Risk Level", () => {
   assert.doesNotMatch(src, /label="Risk Level"/, 'Label the row "Mastercard Risk Level", not "Risk Level", so it is not taken for VisionWeb\'s.')
 })
 
-test("Violated Parameters fills the width with three equal columns", () => {
-  const src = read("src/components/titan/alert-activity.tsx")
-  const body = src.slice(src.indexOf("export function ViolatedParameters"), src.indexOf("export function", src.indexOf("export function ViolatedParameters") + 1))
-  assert.match(body, /header: "Parameter",\s*meta: \{ cellClassName: "w-1\/3" \}/,
-    'Give the Parameter column cellClassName "w-1/3": the three columns fill the width equally (owner, 2026-12-08).')
-  for (const header of ["Alert Date", "Last Alert Date"])
-    assert.match(body, new RegExp(`header: "${header}",\\s*meta: \\{ cellClassName: "w-1/3 whitespace-nowrap tabular-nums" \\}`),
-      `Give the ${header} column cellClassName "w-1/3 whitespace-nowrap tabular-nums": a third each, as the other columns.`)
+// One row per alert (owner, 2026-12-18): its parameters are the count button that opens DQ Details on that alert, at
+// its own time, where each shows code · name.
+test("Parameter Violation History opens each alert's parameters in DQ Details", () => {
+  const src = read("src/components/titan/violation-history.tsx")
+  assert.match(src, /<DqDetailsLink[\s\S]*?view=\{\{ codes: r\.parameters\.map\(\(p\) => p\.code\), when: r\.alertedOn, kind: r\.kind \}\}/, "Show an alert's parameters as DqDetailsLink, opening DQ Details at the alert's own time.")
 })

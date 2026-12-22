@@ -67,6 +67,7 @@ import {
   type RiskCase,
 } from "@/lib/cases"
 import { isBlank } from "@/lib/rich-text"
+import { aToZ } from "@/lib/filter-order"
 
 /**
  * A case's status: its group as a badge, the same everywhere. A status inside the group, such as "Waiting on Merchant",
@@ -138,7 +139,7 @@ function caseColumns(open: (c: RiskCase) => void): ColumnDef<DataTableFeatures, 
     {
       id: "assignee",
       accessorFn: (c) => c.assignee,
-      header: "Assigned To",
+      header: "Assigned to",
       enableGlobalFilter: false,
       cell: ({ row }) => <PersonName name={row.original.assignee || undefined} />,
     },
@@ -173,7 +174,7 @@ export function MerchantCases({ mid }: { mid: string }) {
     () => [
       { id: "status", label: "Status", type: "enum", options: CASE_GROUPS.map((g) => ({ value: g, text: g })), read: (c) => c.status.group },
       { id: "priority", label: "Priority", type: "enum", options: CASE_PRIORITIES.map((p) => ({ value: p, text: p })), read: (c) => c.priority },
-      { id: "assignee", label: "Assigned To", type: "enum", options: CASE_PEOPLE.map((p) => ({ value: p.name, text: p.name })), read: (c) => c.assignee },
+      { id: "assignee", label: "Assigned to", type: "enum", options: CASE_PEOPLE.map((p) => ({ value: p.name, text: p.name })), read: (c) => c.assignee },
       { id: "followUp", label: "Follow-up", type: "day", read: (c) => (c.followUp ? dayDate(c.followUp) : null) },
     ],
     []
@@ -186,7 +187,7 @@ export function MerchantCases({ mid }: { mid: string }) {
         <DataTableToolbar
           table={table}
           search={{ placeholder: "Search case ID or title" }}
-          filters={{ fields }}
+          filters={{ fields: aToZ(fields) }}
           sort={sortFields}
           actions={add}
           className="px-4 pt-4 pb-4"
@@ -313,7 +314,7 @@ export function CaseForm({
             </div>
             <div className="grid gap-6 sm:grid-cols-2">
               <Field>
-                <FieldLabel htmlFor="case-assignee">{label("Assigned To", "assignee")}</FieldLabel>
+                <FieldLabel htmlFor="case-assignee">{label("Assigned to", "assignee")}</FieldLabel>
                 <PersonPicker id="case-assignee" value={draft.assignee} onChange={(v) => set("assignee", v)} disabled={readOnly} />
               </Field>
               <Field>

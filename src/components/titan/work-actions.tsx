@@ -1,16 +1,18 @@
 "use client"
 
 import * as React from "react"
-import { Lock } from "lucide-react"
+import { Ellipsis, Lock } from "lucide-react"
 
 import { Alert, AlertDescription, AlertTitle, Badge, Button, toast } from "aperia-ds5"
 import { Checkbox } from "aperia-ds5"
 import { Field, FieldError, FieldLabel, FieldSet } from "aperia-ds5"
-import { Popover, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "aperia-ds5"
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "aperia-ds5"
+import { Popover, PopoverAnchor, PopoverContent, PopoverHeader, PopoverTitle, PopoverTrigger } from "aperia-ds5"
 import { Textarea } from "aperia-ds5"
 import { Tooltip, TooltipContent, TooltipTrigger } from "aperia-ds5"
-import { CURRENT_USER, DISPOSITIONS, REPORT_DATE, type WorkState } from "@/lib/data"
-import { useTitan } from "@/lib/store"
+import { CURRENT_USER, DISPOSITIONS, type WorkState } from "@/lib/data"
+import { useReportDay, useTitan } from "@/lib/store"
+import { cn } from "@/lib/utils"
 import { MEANING_ALERT, STATUS_BADGE, STATUS_LABEL, StatusBadge } from "./badges"
 
 const POPOVER_WIDTH = 360
@@ -55,6 +57,7 @@ export function WorkStatusBadge({ work }: { work: WorkState }) {
  * page is open.
  */
 export function WorkLockBanner({ work, system }: { work?: WorkState; system: "Mastercard" | "VisionWeb" }) {
+  const reportDay = useReportDay()
   if (!work || !lockedByOther(work)) return null
   return (
     // In progress's banner, so it reads with the locked WIP badge. Then when it was locked.
@@ -66,7 +69,7 @@ export function WorkLockBanner({ work, system }: { work?: WorkState; system: "Ma
       </AlertTitle>
       {work.at && (
         <AlertDescription>
-          {REPORT_DATE} {work.at}
+          {reportDay} {work.at}
         </AlertDescription>
       )}
     </Alert>
@@ -119,11 +122,106 @@ export function WorkActions({ mid }: { mid: string }) {
   return null
 }
 
+/**
+ * A merchant's work actions in a list row (Alerted Merchants; owner, 2026-12-18): Merchant Details' own, for the
+ * merchant as a whole, in the row's More actions menu, as aperia-ds5's Data Table puts a row's actions. Set Disposition
+ * opens Merchant Details' disposition popover at the row's ⋯. A merchant someone else holds has none, so no ⋯.
+ */
+export function RowWorkMenu({ mid, name }: { mid: string; name: string }) {
+  const { merchantWork, lockMerchant, unlockMerchant } = useTitan()
+  const work = merchantWork(mid)
+  const [disposing, setDisposing] = React.useState(false)
+  const toPopover = React.useRef(false)
+  if (work.status === "wip" && work.assignee !== CURRENT_USER.name) return null
+
+  const lock = () => {
+    lockMerchant(mid)
+    toast.success("Merchant locked to you.")
+  }
+  const menu = (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* Expanded while its menu, or the disposition popover it opened, is open: the row stays active (ds5 marks a row
+              holding an expanded control), so it is clear which merchant is being worked. */}
+          <DropdownMenuTrigger asChild {...(disposing && { "aria-expanded": true })}>
+            <Button variant="ghost" size="icon-sm" aria-label={`More actions for ${name}`}>
+              <Ellipsis />
+            </Button>
+          </DropdownMenuTrigger>
+        </TooltipTrigger>
+        <TooltipContent>More Actions</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent
+        align="end"
+        // Set Disposition opens its popover once the menu has closed, and the popover takes focus, not the ⋯: opened
+        // while the menu closes, the popover takes the menu's closing for a click away.
+        onCloseAutoFocus={(e) => {
+          if (!toPopover.current) return
+          e.preventDefault()
+          toPopover.current = false
+          setDisposing(true)
+        }}
+      >
+        {work.status === "wip" ? (
+          <>
+            <DropdownMenuItem
+              onSelect={() => {
+                unlockMerchant(mid)
+                toast.success("Merchant unlocked.")
+              }}
+            >
+              Unlock Merchant
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              onSelect={() => {
+                toPopover.current = true
+              }}
+            >
+              Set Disposition
+            </DropdownMenuItem>
+          </>
+        ) : (
+          <DropdownMenuItem onSelect={lock}>{work.status === "worked" ? "Rework Merchant" : "Work Merchant"}</DropdownMenuItem>
+        )}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+  if (work.status !== "wip") return menu
+  return (
+    <DispositionPopover mid={mid} open={disposing} onOpenChange={setDisposing}>
+      <PopoverAnchor asChild>
+        <span className="inline-flex">{menu}</span>
+      </PopoverAnchor>
+    </DispositionPopover>
+  )
+}
+
 /** Set Disposition: one or more dispositions, and an optional note, for the merchant you hold. Setting it makes the merchant Worked. */
-function DispositionPopover({ mid }: { mid: string }) {
+function DispositionPopover({
+  mid,
+  open: shown,
+  onOpenChange,
+  children,
+}: {
+  mid: string
+  /** Opened from elsewhere, such as a row's menu, at `children`, a PopoverAnchor; else its own Set Disposition button. */
+  open?: boolean
+  onOpenChange?: (open: boolean) => void
+  children?: React.ReactNode
+}) {
   const { submitDisposition, addNote } = useTitan()
   const uid = React.useId()
-  const [open, setOpen] = React.useState(false)
+  const [ownOpen, setOwnOpen] = React.useState(false)
+  const open = shown ?? ownOpen
+  const setOpen = onOpenChange ?? setOwnOpen
+  // Closing, by Save, Cancel or a click away, leaves the form empty for the next opening.
+  const close = () => {
+    setPicked([])
+    setNoteText("")
+    setError("")
+    setOpen(false)
+  }
   const [picked, setPicked] = React.useState<string[]>([])
   const [noteText, setNoteText] = React.useState("")
   // Shown when Save is pressed with nothing picked, and gone as soon as a disposition is picked (ds5 Errors and Validation).
@@ -132,19 +230,13 @@ function DispositionPopover({ mid }: { mid: string }) {
   return (
     <Popover
       open={open}
-      onOpenChange={(next) => {
-        // Opening starts the form empty.
-        if (next) {
-          setPicked([])
-          setNoteText("")
-          setError("")
-        }
-        setOpen(next)
-      }}
+      onOpenChange={(next) => (next ? setOpen(true) : close())}
     >
-      <PopoverTrigger asChild>
-        <Button>Set Disposition</Button>
-      </PopoverTrigger>
+      {children ?? (
+        <PopoverTrigger asChild>
+          <Button>Set Disposition</Button>
+        </PopoverTrigger>
+      )}
       {/* At the page's right edge, lined up with the button's end. Two sections, each with its own 12px padding (a
           popover's p-3), so the divider between them runs the popover's full width: the dispositions, then the note and
           the buttons. */}
@@ -168,27 +260,36 @@ function DispositionPopover({ mid }: { mid: string }) {
             // An optional note goes to the merchant's Notes, with the change it was written with.
             if (noteText.trim()) addNote(mid, noteText.trim(), { change: `Changed to Worked · ${dispositions.join(", ")}` })
             toast.success(dispositions.length === 1 ? "Disposition saved." : "Dispositions saved.")
-            setOpen(false)
+            close()
           }}
         >
-          {/* One or more: a checkbox each. */}
+          {/* One or more: a checkbox each, in a box drawn as the Note's textarea is, so the list reads as one field
+              however many dispositions the client has: it grows with them up to the textarea's tallest (max-h-60), then
+              scrolls inside, so the note and the buttons stay in view. Red ring while nothing is picked on Save. */}
           <FieldSet aria-label="Dispositions" aria-invalid={Boolean(error)} data-invalid={Boolean(error)} className="p-3">
-            {DISPOSITIONS.map((d) => (
-              <Field key={d} orientation="horizontal">
-                <Checkbox
-                  id={`${uid}-${d}`}
-                  checked={picked.includes(d)}
-                  aria-invalid={Boolean(error)}
-                  onCheckedChange={(v) => {
-                    setPicked((p) => (v === true ? [...p, d] : p.filter((x) => x !== d)))
-                    setError("")
-                  }}
-                />
-                <FieldLabel htmlFor={`${uid}-${d}`} className="font-normal">
-                  {d}
-                </FieldLabel>
-              </Field>
-            ))}
+            <div
+              className={cn(
+                "flex max-h-60 flex-col gap-3 overflow-y-auto rounded-lg bg-control px-2.5 py-2 shadow-sm ring-[0.5px] ring-input",
+                error && "inset-ring-1 inset-ring-destructive ring-3 ring-destructive/20 dark:ring-destructive/40"
+              )}
+            >
+              {DISPOSITIONS.map((d) => (
+                <Field key={d} orientation="horizontal">
+                  <Checkbox
+                    id={`${uid}-${d}`}
+                    checked={picked.includes(d)}
+                    aria-invalid={Boolean(error)}
+                    onCheckedChange={(v) => {
+                      setPicked((p) => (v === true ? [...p, d] : p.filter((x) => x !== d)))
+                      setError("")
+                    }}
+                  />
+                  <FieldLabel htmlFor={`${uid}-${d}`} className="font-normal">
+                    {d}
+                  </FieldLabel>
+                </Field>
+              ))}
+            </div>
             <FieldError>{error}</FieldError>
           </FieldSet>
           <div className="flex flex-col gap-3 border-t p-3">
@@ -198,7 +299,7 @@ function DispositionPopover({ mid }: { mid: string }) {
             </Field>
             {/* A popover's form ends with Cancel in Outline, then the action. */}
             <div className="flex justify-end gap-2">
-              <Button type="button" variant="outline" onClick={() => setOpen(false)}>
+              <Button type="button" variant="outline" onClick={close}>
                 Cancel
               </Button>
               {/* Enabled with nothing picked: pressing it says what is missing (ds5: keep the save button enabled). */}

@@ -40,7 +40,7 @@ export function QueueName({ queueId }: { queueId: string }) {
   )
 }
 
-/** "1 Queue", "4 Queues": a count with the name of what it counts, singular for one. */
+/** "1 Detection Queue", "4 Detection Queues": a count with the name of what it counts, singular for one. */
 export const countOf = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /**
@@ -92,6 +92,16 @@ export function DqDetailsLink({
 }
 
 /**
+ * How Titan opens VisionWeb, and VisionWeb opens Titan: in a new window, every time (owner, 2026-12-18), so each system
+ * keeps its own window and analysts move between them without losing their place. The demo has no VisionWeb addresses,
+ * so its links lead nowhere; given one, it opens in a window of its own.
+ */
+export const openVisionWeb = (url?: string) => (e: React.MouseEvent) => {
+  e.preventDefault()
+  if (url) window.open(url, "_blank", "popup,noopener")
+}
+
+/**
  * A row's action for a record worked in VisionWeb, such as a VisionWeb queue's alert or a case: an icon button that opens
  * it there, named by its tooltip and, for a screen reader, by the record (`name`, or the queue's name). A demo link until
  * VisionWeb's address is known, as VW Risk Report is.
@@ -102,7 +112,7 @@ export function OpenInVisionWeb({ queueId, name }: { queueId?: string; name?: st
     <Tooltip>
       <TooltipTrigger asChild>
         <Button variant="ghost" size="icon-sm" asChild>
-          <a href="#" onClick={(e) => e.preventDefault()} aria-label={what ? `Open in VisionWeb, ${what}` : "Open in VisionWeb"}>
+          <a href="#" onClick={openVisionWeb()} aria-label={what ? `Open in VisionWeb, ${what}` : "Open in VisionWeb"}>
             <ExternalLink />
           </a>
         </Button>

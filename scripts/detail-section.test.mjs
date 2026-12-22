@@ -1,5 +1,5 @@
 // A record's details stack one fact to a row when their card is narrow (owner, 2026-12-04). Short facts paired two to a
-// row in the case's narrow Details card wrapped Opened On's date and time onto two lines.
+// row in the case's narrow Details card wrapped Opened on's date and time onto two lines.
 
 import { test } from "node:test"
 import assert from "node:assert/strict"

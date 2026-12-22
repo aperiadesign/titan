@@ -2,7 +2,7 @@
 
 import Link from "next/link"
 import { usePathname } from "next/navigation"
-import { ChevronsUpDown, ListChecks, LogOut, Moon, Store, Sun, UserRound } from "lucide-react"
+import { ChevronsUpDown, Eye, EyeOff, ListChecks, LogOut, Moon, Store, Sun, UserRound } from "lucide-react"
 import { useTheme } from "next-themes"
 
 import {
@@ -26,6 +26,7 @@ import {
   DropdownMenuTrigger,
 } from "aperia-ds5"
 import { CURRENT_USER } from "@/lib/data"
+import { useTitan } from "@/lib/store"
 import { Avatar, AvatarFallback } from "aperia-ds5"
 import { initials } from "aperia-ds5/format"
 import { avatarColors } from "@/lib/avatar-colors"
@@ -41,6 +42,26 @@ const NAV = [
   { href: "/queues", label: "Queues", icon: ListChecks },
   { href: "/merchants", label: "Alerted Merchants", icon: Store },
 ]
+
+/**
+ * Stands in for the user's VisionWeb role, which decides whether account numbers show in full or masked (the doc's
+ * change requests): the demo switches between the two from here, to show both (owner, 2026-12-21). One item that names
+ * the other state, as the theme item does, and the menu stays open.
+ */
+function AccountNumbersItem() {
+  const { fullAccountNumbers, setFullAccountNumbers } = useTitan()
+  return (
+    <DropdownMenuItem
+      onSelect={(event) => {
+        event.preventDefault()
+        setFullAccountNumbers(!fullAccountNumbers)
+      }}
+    >
+      {fullAccountNumbers ? <EyeOff /> : <Eye />}
+      {fullAccountNumbers ? "Mask Account Numbers" : "Show Full Account Numbers"}
+    </DropdownMenuItem>
+  )
+}
 
 /**
  * The account menu's theme item, as ds5's account-menu recipe has it: one item that switches to the other theme, "Dark
@@ -146,6 +167,7 @@ export function AppSidebar() {
                     <UserRound /> Account
                   </DropdownMenuItem>
                   <ThemeItem />
+                  <AccountNumbersItem />
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>

@@ -14,7 +14,9 @@ import { CaseCommentList, CaseSheet, CaseStatusBadge, CommentCount, NONE } from 
 import { ActivityItem } from "./merchant-notes"
 import { AuthorList } from "./author-item"
 import { merchantHref, queueOfPath } from "@/lib/routes"
-import { usePathname } from "next/navigation"
+import { DeleteCaseButton } from "./case-delete"
+import { openVisionWeb } from "./links"
+import { usePathname, useRouter } from "next/navigation"
 import { RichTextEditor, recordRichTextUsage } from "./rich-text"
 import { PersonName } from "./person"
 import { COMMENT_MAX, canEditCase, caseLog, type RiskCase } from "@/lib/cases"
@@ -36,6 +38,8 @@ function CaseBody({ mid, id }: { mid: string; id: string }) {
   const { cases } = useTitan()
   const c = (cases[mid] ?? []).find((x) => x.id === id)
   const sheet = useSheet<RiskCase | null>(null)
+  const router = useRouter()
+  const queueId = queueOfPath(usePathname())
   if (!c)
     return (
       <Empty>
@@ -46,13 +50,13 @@ function CaseBody({ mid, id }: { mid: string; id: string }) {
     )
   return (
     <>
-      <CaseView mid={mid} c={c} onEdit={() => sheet.show(c)} />
+      <CaseView mid={mid} c={c} onEdit={() => sheet.show(c)} onDeleted={() => router.push(merchantHref(mid, queueId))} />
       <CaseSheet mid={mid} sheet={sheet} />
     </>
   )
 }
 
-function CaseView({ mid, c, onEdit }: { mid: string; c: RiskCase; onEdit: () => void }) {
+function CaseView({ mid, c, onEdit, onDeleted }: { mid: string; c: RiskCase; onEdit: () => void; onDeleted: () => void }) {
   const editable = canEditCase(c, CURRENT_USER.name)
   const properties = useCaseProperties(mid, c)
   return (
@@ -71,10 +75,12 @@ function CaseView({ mid, c, onEdit }: { mid: string; c: RiskCase; onEdit: () => 
             </ReasonTooltip>
             {/* The case is worked in VisionWeb (a demo link, as elsewhere). */}
             <Button asChild>
-              <a href="#" onClick={(e) => e.preventDefault()}>
+              <a href="#" onClick={openVisionWeb()}>
                 Open in VisionWeb <ExternalLink />
               </a>
             </Button>
+            {/* Last of the header's actions; once deleted, back to the merchant the case was listed on. */}
+            <DeleteCaseButton mid={mid} c={c} onDeleted={onDeleted} />
           </>
         }
         properties={properties}
@@ -122,7 +128,7 @@ export function useCaseProperties(mid: string, c: RiskCase): [string, React.Reac
     // What the case came to, beside its status, as VisionWeb sets both.
     ["Outcome", c.outcome || NONE],
     ["Priority", c.priority],
-    ["Assigned To", <PersonName key="assignee" name={c.assignee || undefined} />],
+    ["Assigned to", <PersonName key="assignee" name={c.assignee || undefined} />],
     ["Follow-up", c.followUp ? formatDate(c.followUp) : NONE],
   ]
 }
@@ -142,10 +148,10 @@ export function CaseDetailsCard({ c, className }: { c: RiskCase; className?: str
           <DetailRow label="Issues">{lines(c.issues)}</DetailRow>
           <DetailRow label="Actions">{lines(c.actions)}</DetailRow>
           {/* Who opened the case and when, then when it last changed: the record's history, last in its details. */}
-          <DetailRow label="Opened By">
+          <DetailRow label="Opened by">
             <PersonName name={c.createdBy} />
           </DetailRow>
-          <DetailRow label="Opened On">
+          <DetailRow label="Opened on">
             <span className="tabular-nums">{c.createdAt}</span>
           </DetailRow>
           <DetailRow label="Last Updated">{c.updatedAt}</DetailRow>

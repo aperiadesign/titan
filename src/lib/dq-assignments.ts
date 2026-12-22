@@ -7,6 +7,9 @@ export interface DqAssignment {
   version: string
   effective: string
   changedBy: string
+  /** The latest upload of a Titan assignment: when Aperia uploaded it and the client contact who approved it. */
+  uploadedOn?: string
+  approvedBy?: string
   status: "Active"
   queueType: "Detection"
   startDate: string
@@ -51,12 +54,20 @@ export const DQ_ASSIGNMENTS: DqAssignment[] = [
     version: "1.0",
     effective: "10/26/2026 12:00 AM",
     changedBy: "Priya Shah (Aperia)",
+    uploadedOn: "10/23/2026 03:14 PM",
+    approvedBy: "Dana Whitfield (MVRK)",
     status: "Active",
     queueType: "Detection",
     startDate: "10/26/2026",
     expirationDate: "04/30/2027",
     client: "MVRK · 1,284 Mastercard merchants",
-    filters: [BAND_FILTER, { filter: "MC Score", rule: "At or Above", value: "500" }],
+    filters: [
+      BAND_FILTER,
+      { filter: "MC Score", rule: "At or Above", value: "500" },
+      { filter: "ISO", rule: "Include", value: "ISO1041" },
+      { filter: "Merchant Status", rule: "Exclude", value: "Closed" },
+      { filter: "Excluded Merchants", rule: "Exclude", value: "14 MIDs" },
+    ],
     filterSummary: "Evaluate merchants where Band is Medium, High or Critical AND MC Merchant Score is at or above 500.",
     parameters: DEFAULT_PARAMETERS,
     matchLogic: "Match Any",
@@ -67,12 +78,19 @@ export const DQ_ASSIGNMENTS: DqAssignment[] = [
     version: "1.2",
     effective: "10/01/2026 12:00 AM",
     changedBy: "Priya Shah (Aperia)",
+    uploadedOn: "09/29/2026 10:42 AM",
+    approvedBy: "Dana Whitfield (MVRK)",
     status: "Active",
     queueType: "Detection",
     startDate: "10/01/2026",
     expirationDate: "03/31/2027",
     client: "MVRK · 1,284 Mastercard merchants",
-    filters: [{ filter: "Band Level", rule: "Include", value: "Critical 800–999", note: "Excluded: Very Low 0–199 · Low 200–399 · Medium 400–599 · High 600–799" }],
+    filters: [
+      { filter: "Band Level", rule: "Include", value: "Critical 800–999", note: "Excluded: Very Low 0–199 · Low 200–399 · Medium 400–599 · High 600–799" },
+      { filter: "MCC", rule: "Exclude", value: "5411 · Grocery Stores and Supermarkets" },
+      { filter: "Approval Date", rule: "On or After", value: "01/01/2020" },
+      { filter: "Merchant Status", rule: "Exclude", value: "Closed" },
+    ],
     filterSummary: "Evaluate merchants where Band is Critical.",
     parameters: DEFAULT_PARAMETERS.map((p) =>
       p.code === "P#C1" ? { ...p, indicator: "Moves up into Critical" } : p.code === "P#C7" ? p : { ...p, enabled: false }
@@ -85,12 +103,20 @@ export const DQ_ASSIGNMENTS: DqAssignment[] = [
     version: "2.0",
     effective: "09/15/2026 12:00 AM",
     changedBy: "Priya Shah (Aperia)",
+    uploadedOn: "09/11/2026 01:05 PM",
+    approvedBy: "Marcus Bell (MVRK)",
     status: "Active",
     queueType: "Detection",
     startDate: "09/15/2026",
     expirationDate: "09/14/2027",
     client: "MVRK · merchants boarded in the last 365 days",
-    filters: [BAND_FILTER, { filter: "Days Since Boarding", rule: "At or Below", value: "365" }],
+    filters: [
+      BAND_FILTER,
+      { filter: "Days Since Boarding", rule: "At or Below", value: "365" },
+      { filter: "Sub-ISO", rule: "Include", value: "SUB1041UNA, SUB1041WST" },
+      { filter: "Agent", rule: "Exclude", value: "AGNT1041EST" },
+      { filter: "Merchant Status", rule: "Exclude", value: "Closed" },
+    ],
     filterSummary: "Evaluate merchants where Band is Medium, High or Critical AND Days Since Boarding is at or below 365.",
     parameters: DEFAULT_PARAMETERS.map((p) => (p.code === "P#C5" || p.code === "P#C7" ? { ...p, enabled: false } : p)),
     matchLogic: "Match Any",

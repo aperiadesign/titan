@@ -59,6 +59,10 @@ export function MerchantInfoCard({ merchant }: { merchant: Merchant }) {
               {/* The MCC with its category, which the page header leaves out to stay short. "MCC", as the header and the
                   tables name it (VisionWeb's Risk Report says SIC/MCC). */}
               <DetailRow label="MCC">{`${a.sicMcc} ${merchant.mccDescription}`}</DetailRow>
+              {/* The merchant's hierarchy, top down, as the grids' ISO, Sub-ISO and Agent columns name it. */}
+              <DetailRow label="ISO">{merchant.iso}</DetailRow>
+              <DetailRow label="Sub-ISO">{merchant.subIso}</DetailRow>
+              <DetailRow label="Agent">{merchant.agent}</DetailRow>
               <DetailRow label="Boarded Date">{merchant.boarded}</DetailRow>
               <DetailRow label="Owner">{show(a.owner)}</DetailRow>
               <DetailRow label="Phone">{show(a.phone)}</DetailRow>

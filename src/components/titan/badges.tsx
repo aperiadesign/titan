@@ -93,15 +93,6 @@ export function StatusBadge({ status }: { status: WorkStatus }) {
   )
 }
 
-/**
- * Whether a merchant tripped a parameter's check: Violated, the destructive badge (Status: a red state is the
- * destructive badge), as tripping it is what alerts; Not Violated, an outline badge. Never a green check, which would
- * read as all clear.
- */
-export function ResultBadge({ violated }: { violated: boolean }) {
-  return violated ? <Badge variant="destructive">Violated</Badge> : <Badge variant="outline">Not Violated</Badge>
-}
-
 export function CountBadge({ count, active }: { count: number; active?: boolean }) {
   return (
     <span

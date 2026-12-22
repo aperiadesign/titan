@@ -3,6 +3,7 @@
 import { usePathname } from "next/navigation"
 
 import { AppPaneContent, FullWidth } from "aperia-ds5"
+import { FrozenHeadings } from "./frozen-headings"
 
 /**
  * The page column, wired once in the layout for every page. Titan has no pane header and no breadcrumb (owner,
@@ -16,6 +17,8 @@ export function AppFrame({ children }: { children: React.ReactNode }) {
   return (
     <AppPaneContent key={pathname}>
       <FullWidth />
+      {/* Every table keeps its headings in view while a long list scrolls. */}
+      <FrozenHeadings />
       {children}
     </AppPaneContent>
   )

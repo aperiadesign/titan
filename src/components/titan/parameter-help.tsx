@@ -14,26 +14,32 @@ export const definitionOf = (code: string) => MC_DEFINITIONS[code as ParamCode] 
 /** A parameter's name: Mastercard's P#C parameters from Titan's list, VisionWeb's from VisionWeb's. */
 export const nameOf = (code: string) => PARAMETERS[code as ParamCode]?.name ?? VW_PARAMETERS[code]?.name
 
+/** A parameter as text, Mastercard's and VisionWeb's alike: its code, a middle dot, then its name ("P#C2 · MC Score
+ * Increase vs. Baseline", "P1 · Bust Out (Zero Batch)"). The code alone when it has no name. */
+export const parameterLabel = (code: string) => {
+  const name = nameOf(code)
+  return name ? `${code} · ${name}` : code
+}
+
 /**
- * How Titan shows a parameter, everywhere: its code, then a help mark whose tooltip holds its name and definition, so a
- * long name never crowds the row (owner, 2026-12-08; scripts/parameter-name.test.mjs).
+ * How Titan shows a parameter, everywhere: its code · name, then a help mark whose tooltip holds its definition, as
+ * the code alone means nothing to most users (owner, 2026-12-18; scripts/parameter-name.test.mjs).
  */
 export function ParameterCode({ code, className }: { code: string; className?: string }) {
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)}>
-      {code}
+      <span>{parameterLabel(code)}</span>
       <ParameterHelp code={code} />
     </span>
   )
 }
 
-/** The help mark: the parameter's name on the tooltip's first line, its definition below. Only ParameterCode uses it. */
+/** The help mark: the parameter's definition, under its code and name. Only ParameterCode uses it. */
 function ParameterHelp({ code }: { code: string }) {
   const text = definitionOf(code)
-  const name = nameOf(code)
-  if (!text && !name) return null
+  if (!text) return null
   return (
-    <HelpMark label={`${code}${name ? ` ${name}` : ""}, definition`} title={name}>
+    <HelpMark label={`${parameterLabel(code)}, definition`} title={parameterLabel(code)}>
       {text}
     </HelpMark>
   )
