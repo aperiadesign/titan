@@ -25,3 +25,16 @@ test("every brand image the app shows is committed", () => {
   const committed = git("ls-tree", "-r", "--name-only", "HEAD", "public/brand")
   assert.deepEqual(missing(paths, committed), [], "Commit these images from public/, or correct their paths in src.")
 })
+
+const showsTitanRiskLogo = (source) => /<img\s+src="\/brand\/titan-risk\.svg"\s+alt="Titan Risk"/.test(source)
+
+test("tells the Titan Risk logo from another logo", () => {
+  assert.ok(showsTitanRiskLogo(`<img src="/brand/titan-risk.svg" alt="Titan Risk" className="h-6" />`))
+  assert.ok(!showsTitanRiskLogo(`<img src="/brand/aperia-risk.svg" alt="Aperia Risk" className="h-8" />`))
+  assert.ok(!showsTitanRiskLogo(`<img src="/brand/titan-risk.svg" alt="Aperia Risk" />`))
+})
+
+test("the sidebar shows the Titan Risk logo", () => {
+  const sidebar = fs.readFileSync(path.join(ROOT, "src/components/titan/app-sidebar.tsx"), "utf8")
+  assert.ok(showsTitanRiskLogo(sidebar), "Show /brand/titan-risk.svg with alt=\"Titan Risk\" in the sidebar. The app is named Titan Risk.")
+})

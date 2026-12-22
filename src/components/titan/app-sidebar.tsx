@@ -32,11 +32,10 @@ import { initials } from "aperia-ds5/format"
 import { avatarColors } from "@/lib/avatar-colors"
 import { sectionOf } from "@/lib/routes"
 
-/** The Aperia Risk logo, as Figma's Logo-AperiaRisk (Type=Risk W) at its size there, 146 × 32 (owner, 2026-12-22). The
- *  artwork is white only, so it needs the sidebar's dark background. */
+/** The artwork is white only, so it needs the sidebar's dark background. */
 function AppLogo() {
   // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/brand/aperia-risk.svg" alt="Aperia Risk" className="h-8 w-auto" />
+  return <img src="/brand/titan-risk.svg" alt="Titan Risk" className="h-6 w-auto" />
 }
 
 const NAV = [
