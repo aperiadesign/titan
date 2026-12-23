@@ -85,7 +85,7 @@ test("every count-button column is left-aligned: Queues as Parameters and Dispos
 })
 
 test("the merchant's transactions read a reason code as Alerted Merchants does", () => {
-  const detail = read("src/app/merchants/[mid]/merchant-detail.tsx")
+  const detail = read("src/app/(shell)/merchants/[mid]/merchant-detail.tsx")
   // Visa, Discover and Amex transactions have no Mastercard reason code (the doc's change requests): theirs read —.
   assert.match(detail, /cell: \(\{ row \}\) => \(row\.original\.reasonCode \? <ReasonPattern code=\{row\.original\.reasonCode\} \/> : <Dash \/>\)/, "Show transactions' reason codes with ReasonPattern, and — on a transaction with none.")
   assert.doesNotMatch(read("src/components/titan/reason-code.tsx"), /export function ReasonCode\b/, "Keep one way to show a reason code.")

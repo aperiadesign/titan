@@ -24,19 +24,16 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  toast,
 } from "aperia-ds5"
+import { logout } from "@/app/login/actions"
+import { AppLogo } from "./app-logo"
 import { CURRENT_USER } from "@/lib/data"
 import { useTitan } from "@/lib/store"
 import { Avatar, AvatarFallback } from "aperia-ds5"
 import { initials } from "aperia-ds5/format"
 import { avatarColors } from "@/lib/avatar-colors"
 import { sectionOf } from "@/lib/routes"
-
-/** The artwork is white only, so it needs the sidebar's dark background. */
-function AppLogo() {
-  // eslint-disable-next-line @next/next/no-img-element
-  return <img src="/brand/titan-risk.svg" alt="Titan Risk" className="h-6 w-auto" />
-}
 
 const NAV = [
   { href: "/queues", label: "Queues", icon: ListChecks },
@@ -83,6 +80,17 @@ function ThemeItem() {
       <span className="hidden dark:inline">Light Theme</span>
     </DropdownMenuItem>
   )
+}
+
+async function endLogin() {
+  try {
+    await logout()
+  } catch {
+    toast.error("Failed to log out. Try again.")
+    return
+  }
+  // A full page load, so the router keeps no page from before. The proxy sends the visitor on to Login.
+  window.location.replace("/")
 }
 
 export function AppSidebar() {
@@ -171,7 +179,7 @@ export function AppSidebar() {
                 </DropdownMenuGroup>
                 <DropdownMenuSeparator />
                 <DropdownMenuGroup>
-                  <DropdownMenuItem>
+                  <DropdownMenuItem onSelect={endLogin}>
                     <LogOut /> Log Out
                   </DropdownMenuItem>
                 </DropdownMenuGroup>
