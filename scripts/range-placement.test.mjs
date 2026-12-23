@@ -18,7 +18,7 @@ test("the range is not in Alert History's toolbar", () => {
 })
 
 test("the period sits in the Parameter Violation History card's header", () => {
-  const src = read("src/app/merchants/[mid]/merchant-detail.tsx")
+  const src = read("src/app/(shell)/merchants/[mid]/merchant-detail.tsx")
   assert.match(src, /<CardTitle>Parameter Violation History<\/CardTitle>\s*<CardAction[^>]*>\s*<PeriodSelect value=\{period\} onChange=\{setPeriod\} \/>/,
     "Put <PeriodSelect value={period} onChange={setPeriod} /> in the card's CardAction, beside its title: a period scopes the list, so it heads it, never in a toolbar.")
   assert.match(src, /<ViolationHistory key=\{period\} merchant=\{merchant\} period=\{period\} \/>/,
@@ -26,6 +26,6 @@ test("the period sits in the Parameter Violation History card's header", () => {
 })
 
 test("Parameter Violation History opens on one day", () => {
-  const src = read("src/app/merchants/[mid]/merchant-detail.tsx")
+  const src = read("src/app/(shell)/merchants/[mid]/merchant-detail.tsx")
   assert.match(src, /React\.useState<Period>\("1"\)/, 'Open the period on "1": the Report Date only (the doc\'s change requests).')
 })

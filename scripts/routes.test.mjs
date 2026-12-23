@@ -32,10 +32,10 @@ test("a case opens on its own page, under the address its merchant was opened at
 })
 
 test("both addresses render the same merchant page and the same case page, so they cannot drift apart", () => {
-  for (const f of ["src/app/merchants/[mid]/page.tsx", "src/app/queues/[queueId]/merchants/[mid]/page.tsx"]) {
+  for (const f of ["src/app/(shell)/merchants/[mid]/page.tsx", "src/app/(shell)/queues/[queueId]/merchants/[mid]/page.tsx"]) {
     assert.match(read(f), /<MerchantDetail mid=\{mid\} \/>/, `${f} should render MerchantDetail, the one merchant page`)
   }
-  for (const f of ["src/app/merchants/[mid]/cases/[caseId]/page.tsx", "src/app/queues/[queueId]/merchants/[mid]/cases/[caseId]/page.tsx"]) {
+  for (const f of ["src/app/(shell)/merchants/[mid]/cases/[caseId]/page.tsx", "src/app/(shell)/queues/[queueId]/merchants/[mid]/cases/[caseId]/page.tsx"]) {
     assert.match(read(f), /<CasePage mid=\{mid\} id=\{caseId\} \/>/, `${f} should render CasePage, the one case page`)
   }
 })

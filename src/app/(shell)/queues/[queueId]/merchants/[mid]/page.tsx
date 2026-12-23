@@ -1,7 +1,7 @@
 import type { Metadata } from "next"
 import { notFound } from "next/navigation"
 import { QUEUES, alertsForQueue, getMerchant, getQueue } from "@/lib/data"
-import { MerchantDetail } from "@/app/merchants/[mid]/merchant-detail"
+import { MerchantDetail } from "@/app/(shell)/merchants/[mid]/merchant-detail"
 
 /** Every merchant a queue alerted on, under that queue. */
 

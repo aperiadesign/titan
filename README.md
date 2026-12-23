@@ -16,10 +16,23 @@ npm run dev        # http://localhost:3000
 npm run build && npm start
 ```
 
+## Password
+
+One shared password protects the site. The server reads it from the `SITE_PASSWORD` environment variable.
+
+1. In Vercel, open the project's Settings, then Environment Variables.
+2. Add `SITE_PASSWORD` for Production and Preview. The production and review sites each need it.
+3. Redeploy. A deployment does not read a variable that you add after it starts.
+
+- A login lasts 30 days. Log Out in the account menu ends it in that browser. A new password ends every login after the redeploy.
+- A deployed site with no `SITE_PASSWORD` stays locked, and Login says that the password is not set.
+- `npm run dev` asks for no password. To test Login on your computer, add `SITE_PASSWORD=<password>` to `.env.local`.
+
 ## Screens
 
 | Route | Figma flow |
 | --- | --- |
+| `/login` | Not in Figma. The shared password, which opens every other page |
 | `/queues` | Queue View — Detection Queues list |
 | `/queues/[queueId]` | Detection Queue — summary bar, alerted-merchant grid, Mark Work & Disposition popover, View picker, Edit / Create View sheet |
 | `/merchants` | Merchant View — Alerted Merchants grid with per-merchant queues popover and pagination |

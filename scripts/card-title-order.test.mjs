@@ -25,7 +25,7 @@ const at = (title, tab) => {
 }
 
 test("finds the cards it checks", () => {
-  const source = readFileSync("src/app/merchants/[mid]/merchant-detail.tsx", "utf8")
+  const source = readFileSync("src/app/(shell)/merchants/[mid]/merchant-detail.tsx", "utf8")
   assert.ok(cardsWithTabs(source).some((c) => c.tabs.includes("Cases")))
 })
 

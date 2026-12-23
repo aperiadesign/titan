@@ -10,7 +10,7 @@ const read = (f) => fs.readFileSync(path.join(import.meta.dirname, "..", f), "ut
 const FILES = [
   "src/components/titan/alert-activity.tsx",
   "src/components/titan/alert-grid.tsx",
-  "src/app/merchants/[mid]/merchant-detail.tsx",
+  "src/app/(shell)/merchants/[mid]/merchant-detail.tsx",
 ]
 
 test("every Work Status cell shows WorkStatusBadge, never a badge of its own", () => {

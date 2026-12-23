@@ -34,7 +34,10 @@ test("tells the Titan Risk logo from another logo", () => {
   assert.ok(!showsTitanRiskLogo(`<img src="/brand/titan-risk.svg" alt="Aperia Risk" />`))
 })
 
-test("the sidebar shows the Titan Risk logo", () => {
-  const sidebar = fs.readFileSync(path.join(ROOT, "src/components/titan/app-sidebar.tsx"), "utf8")
-  assert.ok(showsTitanRiskLogo(sidebar), "Show /brand/titan-risk.svg with alt=\"Titan Risk\" in the sidebar. The app is named Titan Risk.")
+test("the sidebar and Login show the Titan Risk logo", () => {
+  const read = (file) => fs.readFileSync(path.join(ROOT, file), "utf8")
+  assert.ok(showsTitanRiskLogo(read("src/components/titan/app-logo.tsx")),
+    "Show /brand/titan-risk.svg with alt=\"Titan Risk\" in AppLogo. The app is named Titan Risk.")
+  for (const file of ["src/components/titan/app-sidebar.tsx", "src/app/login/page.tsx"])
+    assert.match(read(file), /<AppLogo \/>/, `Show the logo with <AppLogo /> in ${file}.`)
 })
